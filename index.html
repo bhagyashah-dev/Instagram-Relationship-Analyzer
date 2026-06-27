@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instagram Relationship Analyzer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="page-header">
+            <div class="brand-icon" aria-hidden="true">
+                <span></span>
+            </div>
+            <p class="eyebrow">Private browser-based analyzer</p>
+            <h1>Instagram Relationship Analyzer</h1>
+            <p class="subtitle">Analyze your Instagram followers and following lists completely offline.</p>
+            <button type="button" class="button button-ghost" onclick="toggleDark()">Toggle Dark Mode</button>
+        </header>
+
+        <main>
+            <section id="uploadSection" class="panel upload-section" aria-labelledby="uploadHeading">
+                <div class="section-title-row">
+                    <div>
+                        <p class="section-kicker">Upload</p>
+                        <h2 id="uploadHeading" class="section-heading">Upload your Instagram export files</h2>
+                    </div>
+                </div>
+
+                <div class="upload-grid">
+                    <article class="upload-card">
+                        <div class="upload-icon" aria-hidden="true">👤</div>
+                        <div>
+                            <h3>Followers</h3>
+                            <p>Select the <code>followers.html</code> file from your Instagram data export.</p>
+                        </div>
+                        <label class="file-picker" for="followersFile">
+                            <span>Choose followers.html</span>
+                            <input type="file" id="followersFile">
+                        </label>
+                    </article>
+
+                    <article class="upload-card">
+                        <div class="upload-icon upload-icon-alt" aria-hidden="true">➡️</div>
+                        <div>
+                            <h3>Following</h3>
+                            <p>Select the <code>following.html</code> file from your Instagram data export.</p>
+                        </div>
+                        <label class="file-picker" for="followingFile">
+                            <span>Choose following.html</span>
+                            <input type="file" id="followingFile">
+                        </label>
+                    </article>
+                </div>
+
+                <div class="primary-actions">
+                    <button type="button" class="button button-primary" onclick="compare()">Compare Lists</button>
+                </div>
+            </section>
+
+            <section id="statisticsSection" class="statistics-section" aria-label="Result categories">
+                <div class="section-title-row">
+                    <div>
+                        <p class="section-kicker">Dashboard</p>
+                        <h2 class="section-heading">Relationship dashboard</h2>
+                    </div>
+                    <div id="liveCount" class="live-count"></div>
+                </div>
+
+                <div class="tabs stats-grid">
+                    <span class="tab stat-card accent-blue" onclick="switchTab('allFollowers', this)">
+                        <span class="stat-icon" aria-hidden="true">👤</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">Followers</span>
+                            <span id="countAllFollowers" class="badge blue">0</span>
+                        </span>
+                    </span>
+
+                    <span class="tab stat-card accent-purple" onclick="switchTab('allFollowing', this)">
+                        <span class="stat-icon" aria-hidden="true">➡️</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">Following</span>
+                            <span id="countAllFollowing" class="badge purple">0</span>
+                        </span>
+                    </span>
+
+                    <span class="tab stat-card accent-green" onclick="switchTab('mutuals', this)">
+                        <span class="stat-icon" aria-hidden="true">🤝</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">Mutual</span>
+                            <span id="countMutuals" class="badge green">0</span>
+                        </span>
+                    </span>
+
+                    <span class="tab stat-card accent-red activeTab" onclick="switchTab('notFollowingBack', this)">
+                        <span class="stat-icon" aria-hidden="true">❌</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">Not Following Back</span>
+                            <span id="countNotBack" class="badge red">0</span>
+                        </span>
+                    </span>
+
+                    <span class="tab stat-card accent-orange" onclick="switchTab('notFollowedByMe', this)">
+                        <span class="stat-icon" aria-hidden="true">🔄</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">I Don't Follow Back</span>
+                            <span id="countDontBack" class="badge yellow">0</span>
+                        </span>
+                    </span>
+                </div>
+            </section>
+
+            <section id="controlsSection" class="panel controls-section is-hidden" aria-label="Filters and actions">
+                <div class="section-title-row">
+                    <div>
+                        <p class="section-kicker">Controls</p>
+                        <h2 class="section-heading">Filter and manage results</h2>
+                    </div>
+                </div>
+
+                <div class="controls-grid">
+                    <label class="control-field search-field" for="searchBox">
+                        <span>Search username</span>
+                        <input type="text" id="searchBox" placeholder="Search..." onkeyup="displayResults()">
+                    </label>
+
+                    <label class="control-field" for="sortSelect">
+                        <span>Sort order</span>
+                        <select id="sortSelect" onchange="displayResults()">
+                            <option value="newest">Newest First</option>
+                            <option value="oldest">Oldest First</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="check-filter-group" aria-label="Checked account filter">
+                    <label>
+                        <input type="radio" name="checkFilter" value="all" checked onchange="displayResults()">
+                        <span>Show All</span>
+                    </label>
+                    <label>
+                        <input type="radio" name="checkFilter" value="checked" onchange="displayResults()">
+                        <span>Only Checked</span>
+                    </label>
+                    <label>
+                        <input type="radio" name="checkFilter" value="unchecked" onchange="displayResults()">
+                        <span>Only Unchecked</span>
+                    </label>
+                </div>
+
+                <div class="filter-box">
+                    <div class="date-fields">
+                        <label class="control-field" for="fromDate">
+                            <span>From</span>
+                            <input type="date" id="fromDate">
+                        </label>
+                        <label class="control-field" for="toDate">
+                            <span>To</span>
+                            <input type="date" id="toDate">
+                        </label>
+                    </div>
+                    <div class="inline-actions">
+                        <button type="button" class="button button-secondary" onclick="displayResults()">Apply</button>
+                        <button type="button" class="button button-light" onclick="clearDateFilter()">Clear</button>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button type="button" id="autoBtn" class="button button-primary" onclick="toggleAutoOpen()">Start Auto Open (4s delay)</button>
+                    <button type="button" class="button button-danger" onclick="stopAutoOpen()">Stop</button>
+                    <button type="button" class="button button-secondary" onclick="copyUsernames()">Copy All</button>
+                    <button type="button" class="button button-dark" onclick="exportHTML()">Download HTML</button>
+                </div>
+            </section>
+
+            <section id="resultsSection" class="results-section" aria-label="Results">
+                <div class="section-title-row">
+                    <div>
+                        <p class="section-kicker">Results</p>
+                        <h2 class="section-heading">Accounts</h2>
+                    </div>
+                </div>
+                <div id="results" class="card results-card"></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
