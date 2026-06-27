@@ -164,7 +164,15 @@ The application will automatically analyze your data and display the results.
 
 ## 📸 Screenshots
 
-> Add screenshots of the application here.
+<p align="center">
+  <img src="assets/instaTool (1).png" width="48%" alt="Dashboard"/>
+  <img src="assets/instaTool (2).png" width="48%" alt="Relationship Analysis"/>
+</p>
+
+<p align="center">
+  <img src="assets/instaTool (3).png" width="48%" alt="Filtering & Search"/>
+  <img src="assets/instaTool (4).png" width="48%" alt="Auto Open Profiles"/>
+</p>
 
 ---
 
@@ -199,3 +207,13 @@ Rather than manually checking thousands of accounts, I wanted a faster and more 
 If you found this project useful, consider giving it a ⭐ on GitHub.
 
 Feedback, suggestions, and contributions are always welcome!
+
+---
+
+## ⚠️ Compatibility Notice
+
+This project was developed and tested using Instagram's data export format available on **27 January 2026**.
+
+The application works by parsing the HTML structure of Instagram's exported `followers.html` and `following.html` files. If Instagram changes the structure, file names, or format of these exported files in the future, some features of this application may stop working or require updates.
+
+If you encounter parsing issues with newer Instagram exports, feel free to open an issue or submit a pull request to help keep the project compatible with future changes.
