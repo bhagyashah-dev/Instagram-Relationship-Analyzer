@@ -5,6 +5,8 @@ const CONFIG = {
     AUTO_OPEN_DELAY_MS: 4000,
     EXPORT_FILENAME: "instagram_export.html",
     INSTAGRAM_PROFILE_BASE_URL: "https://www.instagram.com/",
+    OPTIONAL_UPLOADS_STORAGE_KEY: "instagramAnalyzerOptionalUploadsExpanded",
+    OPTIONAL_STATS_STORAGE_KEY: "instagramAnalyzerOptionalStatsExpanded",
     END_OF_DAY_HOURS: 23,
     END_OF_DAY_MINUTES: 59,
     END_OF_DAY_SECONDS: 59,
@@ -50,6 +52,10 @@ const DOM = {
     pendingRequestsFile: document.getElementById("pendingRequestsFile"),
     recentRequestsFile: document.getElementById("recentRequestsFile"),
     recentlyUnfollowedFile: document.getElementById("recentlyUnfollowedFile"),
+    optionalUploadToggle: document.getElementById("optionalUploadToggle"),
+    optionalUploads: document.getElementById("optionalUploads"),
+    optionalStatsToggle: document.getElementById("optionalStatsToggle"),
+    optionalStats: document.getElementById("optionalStats"),
     controlsSection: document.getElementById("controlsSection"),
     searchBox: document.getElementById("searchBox"),
     sortSelect: document.getElementById("sortSelect"),
@@ -79,6 +85,90 @@ document.querySelectorAll(".file-picker input").forEach(function (input) {
         updateFilePickerLabel(input);
     });
 });
+
+initializeCollapsiblePanels();
+
+/*=========================================
+    COLLAPSIBLE PANELS
+=========================================*/
+function initializeCollapsiblePanels() {
+    setCollapsibleState({
+        panel: DOM.optionalUploads,
+        button: DOM.optionalUploadToggle,
+        expanded: getSessionBoolean(CONFIG.OPTIONAL_UPLOADS_STORAGE_KEY),
+        showLabel: "Show Optional Instagram Files",
+        hideLabel: "Hide Optional Instagram Files"
+    });
+
+    setCollapsibleState({
+        panel: DOM.optionalStats,
+        button: DOM.optionalStatsToggle,
+        expanded: getSessionBoolean(CONFIG.OPTIONAL_STATS_STORAGE_KEY),
+        showLabel: "Show Optional Statistics",
+        hideLabel: "Hide Optional Statistics"
+    });
+}
+
+function toggleOptionalUploads() {
+    const expanded = !isPanelExpanded(DOM.optionalUploads);
+
+    setCollapsibleState({
+        panel: DOM.optionalUploads,
+        button: DOM.optionalUploadToggle,
+        expanded: expanded,
+        showLabel: "Show Optional Instagram Files",
+        hideLabel: "Hide Optional Instagram Files"
+    });
+    setSessionBoolean(CONFIG.OPTIONAL_UPLOADS_STORAGE_KEY, expanded);
+}
+
+function toggleOptionalStats() {
+    const expanded = !isPanelExpanded(DOM.optionalStats);
+
+    setCollapsibleState({
+        panel: DOM.optionalStats,
+        button: DOM.optionalStatsToggle,
+        expanded: expanded,
+        showLabel: "Show Optional Statistics",
+        hideLabel: "Hide Optional Statistics"
+    });
+    setSessionBoolean(CONFIG.OPTIONAL_STATS_STORAGE_KEY, expanded);
+}
+
+function setCollapsibleState(options) {
+    if (!options.panel || !options.button) {
+        return;
+    }
+
+    const label = options.button.querySelector(".toggle-label");
+
+    options.panel.classList.toggle("is-expanded", options.expanded);
+    options.button.setAttribute("aria-expanded", String(options.expanded));
+
+    if (label) {
+        label.textContent = options.expanded ? options.hideLabel : options.showLabel;
+    }
+}
+
+function isPanelExpanded(panel) {
+    return Boolean(panel && panel.classList.contains("is-expanded"));
+}
+
+function getSessionBoolean(key) {
+    try {
+        return sessionStorage.getItem(key) === "true";
+    } catch (error) {
+        return false;
+    }
+}
+
+function setSessionBoolean(key, value) {
+    try {
+        sessionStorage.setItem(key, String(value));
+    } catch (error) {
+        return;
+    }
+}
 
 /*=========================================
     FILE HANDLING

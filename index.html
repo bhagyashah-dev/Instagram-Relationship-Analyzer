@@ -6,7 +6,7 @@
     <title>Instagram Relationship Analyzer</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="dark">
     <div class="app-shell">
         <header class="page-header">
             <div class="brand-icon" aria-hidden="true">
@@ -27,7 +27,7 @@
                     </div>
                 </div>
 
-                <div class="upload-grid">
+                <div class="upload-grid required-upload-grid">
                     <article class="upload-card">
                         <div class="upload-icon" aria-hidden="true">&#128100;</div>
                         <div>
@@ -51,7 +51,17 @@
                             <input type="file" id="followingFile" accept=".html,text/html">
                         </label>
                     </article>
+                </div>
 
+                <div class="collapse-action">
+                    <button type="button" id="optionalUploadToggle" class="button button-collapse" aria-expanded="false" aria-controls="optionalUploads" onclick="toggleOptionalUploads()">
+                        <span class="toggle-chevron" aria-hidden="true">&#9660;</span>
+                        <span class="toggle-label">Show Optional Instagram Files</span>
+                    </button>
+                </div>
+
+                <div id="optionalUploads" class="collapsible-panel optional-upload-panel" aria-label="Optional Instagram files">
+                    <div class="upload-grid optional-upload-grid">
                     <article class="upload-card">
                         <div class="upload-icon upload-icon-green" aria-hidden="true">&#9203;</div>
                         <div>
@@ -87,6 +97,7 @@
                             <input type="file" id="recentlyUnfollowedFile" accept=".html,text/html">
                         </label>
                     </article>
+                    </div>
                 </div>
 
                 <div class="primary-actions">
@@ -103,7 +114,7 @@
                     <div id="liveCount" class="live-count"></div>
                 </div>
 
-                <div class="tabs stats-grid">
+                <div class="tabs stats-grid required-stats-grid">
                     <span class="tab stat-card accent-blue" onclick="switchTab('allFollowers', this)">
                         <span class="stat-icon" aria-hidden="true">&#128100;</span>
                         <span class="stat-copy">
@@ -143,7 +154,17 @@
                             <span id="countDontBack" class="badge orange">0</span>
                         </span>
                     </span>
+                </div>
 
+                <div class="collapse-action stats-collapse-action">
+                    <button type="button" id="optionalStatsToggle" class="button button-collapse" aria-expanded="false" aria-controls="optionalStats" onclick="toggleOptionalStats()">
+                        <span class="toggle-chevron" aria-hidden="true">&#9660;</span>
+                        <span class="toggle-label">Show Optional Statistics</span>
+                    </button>
+                </div>
+
+                <div id="optionalStats" class="collapsible-panel optional-stats-panel" aria-label="Optional statistics">
+                    <div class="tabs stats-grid optional-stats-grid">
                     <span class="tab stat-card accent-teal" onclick="switchTab('pendingRequests', this)">
                         <span class="stat-icon" aria-hidden="true">&#9203;</span>
                         <span class="stat-copy">
@@ -167,6 +188,7 @@
                             <span id="countRecentlyUnfollowed" class="badge slate">0</span>
                         </span>
                     </span>
+                    </div>
                 </div>
             </section>
 
