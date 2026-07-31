@@ -14,7 +14,7 @@
             </div>
             <p class="eyebrow">Private browser-based analyzer</p>
             <h1>Instagram Relationship Analyzer</h1>
-            <p class="subtitle">Analyze your Instagram followers and following lists completely offline.</p>
+            <p class="subtitle">Analyze your Instagram followers, following, requests, and unfollowed profiles completely offline.</p>
             <button type="button" class="button button-ghost" onclick="toggleDark()">Toggle Dark Mode</button>
         </header>
 
@@ -29,26 +29,62 @@
 
                 <div class="upload-grid">
                     <article class="upload-card">
-                        <div class="upload-icon" aria-hidden="true">👤</div>
+                        <div class="upload-icon" aria-hidden="true">&#128100;</div>
                         <div>
                             <h3>Followers</h3>
                             <p>Select the <code>followers.html</code> file from your Instagram data export.</p>
                         </div>
                         <label class="file-picker" for="followersFile">
                             <span>Choose followers.html</span>
-                            <input type="file" id="followersFile">
+                            <input type="file" id="followersFile" accept=".html,text/html">
                         </label>
                     </article>
 
                     <article class="upload-card">
-                        <div class="upload-icon upload-icon-alt" aria-hidden="true">➡️</div>
+                        <div class="upload-icon upload-icon-blue" aria-hidden="true">&#8594;</div>
                         <div>
                             <h3>Following</h3>
                             <p>Select the <code>following.html</code> file from your Instagram data export.</p>
                         </div>
                         <label class="file-picker" for="followingFile">
                             <span>Choose following.html</span>
-                            <input type="file" id="followingFile">
+                            <input type="file" id="followingFile" accept=".html,text/html">
+                        </label>
+                    </article>
+
+                    <article class="upload-card">
+                        <div class="upload-icon upload-icon-green" aria-hidden="true">&#9203;</div>
+                        <div>
+                            <h3>Pending Requests</h3>
+                            <p>Select <code>pending_follow_requests.html</code> to review requests still waiting.</p>
+                        </div>
+                        <label class="file-picker" for="pendingRequestsFile">
+                            <span>Choose pending_follow_requests.html</span>
+                            <input type="file" id="pendingRequestsFile" accept=".html,text/html">
+                        </label>
+                    </article>
+
+                    <article class="upload-card">
+                        <div class="upload-icon upload-icon-orange" aria-hidden="true">&#8635;</div>
+                        <div>
+                            <h3>Recent Requests</h3>
+                            <p>Select <code>recent_follow_requests.html</code> to find deleted follow requests.</p>
+                        </div>
+                        <label class="file-picker" for="recentRequestsFile">
+                            <span>Choose recent_follow_requests.html</span>
+                            <input type="file" id="recentRequestsFile" accept=".html,text/html">
+                        </label>
+                    </article>
+
+                    <article class="upload-card">
+                        <div class="upload-icon upload-icon-red" aria-hidden="true">&#8722;</div>
+                        <div>
+                            <h3>Recently Unfollowed</h3>
+                            <p>Select <code>recently_unfollowed_profiles.html</code> to review accounts you stopped following.</p>
+                        </div>
+                        <label class="file-picker" for="recentlyUnfollowedFile">
+                            <span>Choose recently_unfollowed_profiles.html</span>
+                            <input type="file" id="recentlyUnfollowedFile" accept=".html,text/html">
                         </label>
                     </article>
                 </div>
@@ -69,7 +105,7 @@
 
                 <div class="tabs stats-grid">
                     <span class="tab stat-card accent-blue" onclick="switchTab('allFollowers', this)">
-                        <span class="stat-icon" aria-hidden="true">👤</span>
+                        <span class="stat-icon" aria-hidden="true">&#128100;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Followers</span>
                             <span id="countAllFollowers" class="badge blue">0</span>
@@ -77,7 +113,7 @@
                     </span>
 
                     <span class="tab stat-card accent-purple" onclick="switchTab('allFollowing', this)">
-                        <span class="stat-icon" aria-hidden="true">➡️</span>
+                        <span class="stat-icon" aria-hidden="true">&#8594;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Following</span>
                             <span id="countAllFollowing" class="badge purple">0</span>
@@ -85,15 +121,15 @@
                     </span>
 
                     <span class="tab stat-card accent-green" onclick="switchTab('mutuals', this)">
-                        <span class="stat-icon" aria-hidden="true">🤝</span>
+                        <span class="stat-icon" aria-hidden="true">&#8644;</span>
                         <span class="stat-copy">
-                            <span class="stat-label">Mutual</span>
+                            <span class="stat-label">Mutuals</span>
                             <span id="countMutuals" class="badge green">0</span>
                         </span>
                     </span>
 
                     <span class="tab stat-card accent-red activeTab" onclick="switchTab('notFollowingBack', this)">
-                        <span class="stat-icon" aria-hidden="true">❌</span>
+                        <span class="stat-icon" aria-hidden="true">&#10005;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Not Following Back</span>
                             <span id="countNotBack" class="badge red">0</span>
@@ -101,10 +137,34 @@
                     </span>
 
                     <span class="tab stat-card accent-orange" onclick="switchTab('notFollowedByMe', this)">
-                        <span class="stat-icon" aria-hidden="true">🔄</span>
+                        <span class="stat-icon" aria-hidden="true">&#8635;</span>
                         <span class="stat-copy">
                             <span class="stat-label">I Don't Follow Back</span>
-                            <span id="countDontBack" class="badge yellow">0</span>
+                            <span id="countDontBack" class="badge orange">0</span>
+                        </span>
+                    </span>
+
+                    <span class="tab stat-card accent-teal" onclick="switchTab('pendingRequests', this)">
+                        <span class="stat-icon" aria-hidden="true">&#9203;</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">Pending Requests</span>
+                            <span id="countPendingRequests" class="badge teal">0</span>
+                        </span>
+                    </span>
+
+                    <span class="tab stat-card accent-pink" onclick="switchTab('deletedRequests', this)">
+                        <span class="stat-icon" aria-hidden="true">&#9003;</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">Deleted Requests</span>
+                            <span id="countDeletedRequests" class="badge pink">0</span>
+                        </span>
+                    </span>
+
+                    <span class="tab stat-card accent-slate" onclick="switchTab('recentlyUnfollowed', this)">
+                        <span class="stat-icon" aria-hidden="true">&#8722;</span>
+                        <span class="stat-copy">
+                            <span class="stat-label">Recently Unfollowed</span>
+                            <span id="countRecentlyUnfollowed" class="badge slate">0</span>
                         </span>
                     </span>
                 </div>

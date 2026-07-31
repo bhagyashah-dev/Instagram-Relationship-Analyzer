@@ -15,6 +15,9 @@
     --color-orange: #f77737;
     --color-red: #ed4956;
     --color-green: #1fbf75;
+    --color-teal: #00a7a5;
+    --color-pink: #d62976;
+    --color-slate: #5d6472;
     --shadow-soft: 0 18px 45px rgba(61, 45, 88, 0.12);
     --shadow-hover: 0 22px 55px rgba(61, 45, 88, 0.18);
     --radius-lg: 28px;
@@ -285,8 +288,20 @@ h1 {
     font-size: 1.35rem;
 }
 
-.upload-icon-alt {
+.upload-icon-blue {
     background: rgba(64, 93, 230, 0.11);
+}
+
+.upload-icon-green {
+    background: rgba(31, 191, 117, 0.11);
+}
+
+.upload-icon-orange {
+    background: rgba(247, 119, 55, 0.13);
+}
+
+.upload-icon-red {
+    background: rgba(237, 73, 86, 0.12);
 }
 
 .upload-card h3 {
@@ -540,11 +555,26 @@ input[type="checkbox"] {
     --card-accent: var(--color-orange);
 }
 
+.accent-teal {
+    --card-accent: var(--color-teal);
+}
+
+.accent-pink {
+    --card-accent: var(--color-pink);
+}
+
+.accent-slate {
+    --card-accent: var(--color-slate);
+}
+
 .blue,
 .purple,
 .green,
 .red,
-.yellow {
+.orange,
+.teal,
+.pink,
+.slate {
     background: transparent;
 }
 
@@ -564,8 +594,20 @@ input[type="checkbox"] {
     color: var(--color-red);
 }
 
-.yellow {
+.orange {
     color: var(--color-orange);
+}
+
+.teal {
+    color: var(--color-teal);
+}
+
+.pink {
+    color: var(--color-pink);
+}
+
+.slate {
+    color: var(--color-slate);
 }
 
 /* ========================================
@@ -629,6 +671,17 @@ li small {
     font-weight: 700;
 }
 
+.empty-state {
+    padding: 28px;
+    color: var(--color-muted);
+    font-weight: 800;
+    text-align: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 26px rgba(61, 45, 88, 0.07);
+}
+
 /* ========================================
    PROGRESS BAR
 ======================================== */
@@ -684,6 +737,7 @@ li small {
 .dark .upload-card,
 .dark .stat-card,
 .dark li,
+.dark .empty-state,
 .dark input[type="text"],
 .dark input[type="date"],
 .dark select,

@@ -4,6 +4,7 @@
 const CONFIG = {
     AUTO_OPEN_DELAY_MS: 4000,
     EXPORT_FILENAME: "instagram_export.html",
+    INSTAGRAM_PROFILE_BASE_URL: "https://www.instagram.com/",
     END_OF_DAY_HOURS: 23,
     END_OF_DAY_MINUTES: 59,
     END_OF_DAY_SECONDS: 59,
@@ -15,7 +16,10 @@ const CATEGORY = {
     MUTUALS: "mutuals",
     NOT_FOLLOWED_BY_ME: "notFollowedByMe",
     ALL_FOLLOWERS: "allFollowers",
-    ALL_FOLLOWING: "allFollowing"
+    ALL_FOLLOWING: "allFollowing",
+    PENDING_REQUESTS: "pendingRequests",
+    DELETED_REQUESTS: "deletedRequests",
+    RECENTLY_UNFOLLOWED: "recentlyUnfollowed"
 };
 
 /*=========================================
@@ -26,6 +30,10 @@ let mutuals = [];
 let notFollowedByMe = [];
 let allFollowers = [];
 let allFollowing = [];
+let pendingFollowRequests = [];
+let recentFollowRequests = [];
+let deletedFollowRequests = [];
+let recentlyUnfollowed = [];
 let activeCategory = CATEGORY.NOT_FOLLOWING_BACK;
 
 let autoOpenInterval = null;
@@ -39,6 +47,9 @@ let isAutoOpenPaused = false;
 const DOM = {
     followersFile: document.getElementById("followersFile"),
     followingFile: document.getElementById("followingFile"),
+    pendingRequestsFile: document.getElementById("pendingRequestsFile"),
+    recentRequestsFile: document.getElementById("recentRequestsFile"),
+    recentlyUnfollowedFile: document.getElementById("recentlyUnfollowedFile"),
     controlsSection: document.getElementById("controlsSection"),
     searchBox: document.getElementById("searchBox"),
     sortSelect: document.getElementById("sortSelect"),
@@ -51,7 +62,10 @@ const DOM = {
     countMutuals: document.getElementById("countMutuals"),
     countDontBack: document.getElementById("countDontBack"),
     countAllFollowers: document.getElementById("countAllFollowers"),
-    countAllFollowing: document.getElementById("countAllFollowing")
+    countAllFollowing: document.getElementById("countAllFollowing"),
+    countPendingRequests: document.getElementById("countPendingRequests"),
+    countDeletedRequests: document.getElementById("countDeletedRequests"),
+    countRecentlyUnfollowed: document.getElementById("countRecentlyUnfollowed")
 };
 
 document.addEventListener("keydown", function (event) {
@@ -60,72 +74,273 @@ document.addEventListener("keydown", function (event) {
     }
 });
 
+document.querySelectorAll(".file-picker input").forEach(function (input) {
+    input.addEventListener("change", function () {
+        updateFilePickerLabel(input);
+    });
+});
+
 /*=========================================
     FILE HANDLING
 =========================================*/
 function readFile(file) {
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve, reject) {
         const reader = new FileReader();
 
         reader.onload = function (event) {
             resolve(event.target.result);
         };
 
+        reader.onerror = function () {
+            reject(reader.error);
+        };
+
         reader.readAsText(file);
     });
+}
+
+async function readOptionalFile(fileInput) {
+    if (!hasSelectedFile(fileInput)) {
+        return "";
+    }
+
+    return readFile(fileInput.files[0]);
+}
+
+function hasSelectedFile(fileInput) {
+    return Boolean(fileInput && fileInput.files && fileInput.files.length > 0);
+}
+
+function validateRequiredFiles(requiredFiles) {
+    for (const requiredFile of requiredFiles) {
+        if (!hasSelectedFile(requiredFile.input)) {
+            alert(`Please upload ${requiredFile.fileName}`);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function updateFilePickerLabel(input) {
+    const label = input.closest(".file-picker");
+    const text = label ? label.querySelector("span") : null;
+
+    if (text && hasSelectedFile(input)) {
+        text.textContent = input.files[0].name;
+    }
 }
 
 /*=========================================
     DATA EXTRACTION
 =========================================*/
 function extractFollowers(html) {
-    return extractInstagramUsers(html, "a");
+    return extractInstagramUsers(html);
 }
 
 function extractFollowing(html) {
-    return extractInstagramUsers(html, "h2");
+    return extractInstagramUsers(html);
 }
 
-function extractInstagramUsers(html, usernameSelector) {
+function extractRequestUsers(html) {
+    return extractInstagramUsers(html);
+}
+
+function extractInstagramUsers(html) {
+    if (!html) {
+        return [];
+    }
+
     const container = document.createElement("div");
-    const users = [];
+    const usersByName = new Map();
 
     container.innerHTML = html;
 
-    container.querySelectorAll("div.pam").forEach(function (block) {
-        const usernameElement = block.querySelector(usernameSelector);
-        const linkElement = block.querySelector("a");
-        const dateElement = block.querySelector("div div div + div");
+    getAccountBlocks(container).forEach(function (block) {
+        const userAccount = parseAccountBlock(block);
 
-        if (usernameElement && linkElement && dateElement) {
-            users.push({
-                user: usernameElement.textContent.trim(),
-                link: linkElement.href,
-                date: new Date(dateElement.textContent.trim()),
-                checked: false
-            });
+        if (userAccount && !usersByName.has(normalizeUsername(userAccount.user))) {
+            usersByName.set(normalizeUsername(userAccount.user), userAccount);
         }
     });
 
-    return users;
+    return Array.from(usersByName.values());
+}
+
+function getAccountBlocks(container) {
+    const directMainBlocks = Array.from(container.querySelectorAll("main > div.pam"));
+
+    if (directMainBlocks.length > 0) {
+        return directMainBlocks;
+    }
+
+    return Array.from(container.querySelectorAll("div.pam"));
+}
+
+function parseAccountBlock(block) {
+    const fields = extractTableFields(block);
+    const username = fields.Username || getLegacyUsername(block);
+
+    if (!username) {
+        return null;
+    }
+
+    return {
+        user: username,
+        name: fields.Name || "",
+        link: getAccountLink(block, username),
+        date: getAccountDate(block),
+        checked: false
+    };
+}
+
+function extractTableFields(block) {
+    const fields = {};
+
+    block.querySelectorAll("tr").forEach(function (row) {
+        const cells = row.querySelectorAll("td");
+
+        if (cells.length >= 2) {
+            fields[cells[0].textContent.trim()] = cells[1].textContent.trim();
+        }
+    });
+
+    return fields;
+}
+
+function getLegacyUsername(block) {
+    const heading = block.querySelector("h2");
+
+    if (heading && heading.textContent.trim()) {
+        return heading.textContent.trim();
+    }
+
+    const link = block.querySelector("a");
+
+    if (!link) {
+        return "";
+    }
+
+    const linkText = link.textContent.trim();
+
+    if (linkText && !linkText.startsWith("http")) {
+        return linkText;
+    }
+
+    return getUsernameFromInstagramUrl(link.href);
+}
+
+function getAccountLink(block, username) {
+    const instagramLink = block.querySelector('a[href*="instagram.com"]');
+
+    if (instagramLink && instagramLink.href) {
+        return normalizeInstagramProfileLink(instagramLink.href, username);
+    }
+
+    return createInstagramProfileLink(username);
+}
+
+function getUsernameFromInstagramUrl(url) {
+    const match = url.match(/instagram\.com\/(?:_u\/)?([^/?#]+)/i);
+
+    return match ? decodeURIComponent(match[1]) : "";
+}
+
+function normalizeInstagramProfileLink(url, username) {
+    const usernameFromUrl = getUsernameFromInstagramUrl(url);
+
+    return createInstagramProfileLink(usernameFromUrl || username);
+}
+
+function createInstagramProfileLink(username) {
+    return `${CONFIG.INSTAGRAM_PROFILE_BASE_URL}${encodeURIComponent(username)}`;
+}
+
+function getAccountDate(block) {
+    const textNodes = getTextNodes(block);
+    let dateText = "";
+
+    for (let index = textNodes.length - 1; index >= 0; index--) {
+        if (isValidDateText(textNodes[index])) {
+            dateText = textNodes[index];
+            break;
+        }
+    }
+
+    return dateText ? new Date(dateText) : null;
+}
+
+function getTextNodes(element) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    let node = walker.nextNode();
+
+    while (node) {
+        const text = node.textContent.trim();
+
+        if (text) {
+            textNodes.push(text);
+        }
+
+        node = walker.nextNode();
+    }
+
+    return textNodes;
+}
+
+function isValidDateText(text) {
+    return !Number.isNaN(new Date(text).getTime());
 }
 
 /*=========================================
     DATA PROCESSING
 =========================================*/
 async function compare() {
-    allFollowers = extractFollowers(await readFile(DOM.followersFile.files[0]));
-    allFollowing = extractFollowing(await readFile(DOM.followingFile.files[0]));
+    if (!validateRequiredFiles([
+        { input: DOM.followersFile, fileName: "followers.html" },
+        { input: DOM.followingFile, fileName: "following.html" }
+    ])) {
+        return;
+    }
 
+    const [
+        followersHtml,
+        followingHtml,
+        pendingRequestsHtml,
+        recentRequestsHtml,
+        recentlyUnfollowedHtml
+    ] = await Promise.all([
+        readFile(DOM.followersFile.files[0]),
+        readFile(DOM.followingFile.files[0]),
+        readOptionalFile(DOM.pendingRequestsFile),
+        readOptionalFile(DOM.recentRequestsFile),
+        readOptionalFile(DOM.recentlyUnfollowedFile)
+    ]);
+
+    allFollowers = extractFollowers(followersHtml);
+    allFollowing = extractFollowing(followingHtml);
+    pendingFollowRequests = extractRequestUsers(pendingRequestsHtml);
+    recentFollowRequests = extractRequestUsers(recentRequestsHtml);
+    recentlyUnfollowed = extractRequestUsers(recentlyUnfollowedHtml);
+
+    calculateRelationshipLists();
+
+    DOM.controlsSection.classList.remove("is-hidden");
+    updateCounts();
+    displayResults();
+}
+
+function calculateRelationshipLists() {
     notFollowingBack = [];
     mutuals = [];
     notFollowedByMe = [];
+    deletedFollowRequests = [];
 
     const followerMap = createUserMap(allFollowers);
     const followingMap = createUserMap(allFollowing);
 
     allFollowing.forEach(function (userAccount) {
-        if (!followerMap[userAccount.user]) {
+        if (!followerMap.has(normalizeUsername(userAccount.user))) {
             notFollowingBack.push(userAccount);
         } else {
             mutuals.push(userAccount);
@@ -133,24 +348,30 @@ async function compare() {
     });
 
     allFollowers.forEach(function (userAccount) {
-        if (!followingMap[userAccount.user]) {
+        if (!followingMap.has(normalizeUsername(userAccount.user))) {
             notFollowedByMe.push(userAccount);
         }
     });
 
-    DOM.controlsSection.classList.remove("is-hidden");
-    updateCounts();
-    displayResults();
+    recentFollowRequests.forEach(function (userAccount) {
+        if (!followingMap.has(normalizeUsername(userAccount.user))) {
+            deletedFollowRequests.push(userAccount);
+        }
+    });
 }
 
 function createUserMap(users) {
-    const userMap = {};
+    const userMap = new Map();
 
     users.forEach(function (userAccount) {
-        userMap[userAccount.user] = userAccount;
+        userMap.set(normalizeUsername(userAccount.user), userAccount);
     });
 
     return userMap;
+}
+
+function normalizeUsername(username) {
+    return String(username || "").trim().toLowerCase();
 }
 
 function getCurrentData() {
@@ -159,7 +380,10 @@ function getCurrentData() {
         [CATEGORY.MUTUALS]: mutuals,
         [CATEGORY.NOT_FOLLOWED_BY_ME]: notFollowedByMe,
         [CATEGORY.ALL_FOLLOWERS]: allFollowers,
-        [CATEGORY.ALL_FOLLOWING]: allFollowing
+        [CATEGORY.ALL_FOLLOWING]: allFollowing,
+        [CATEGORY.PENDING_REQUESTS]: pendingFollowRequests,
+        [CATEGORY.DELETED_REQUESTS]: deletedFollowRequests,
+        [CATEGORY.RECENTLY_UNFOLLOWED]: recentlyUnfollowed
     };
 
     return dataByCategory[activeCategory] || [];
@@ -209,7 +433,7 @@ function filterByDateRange(data) {
 
     if (fromDateValue) {
         filteredData = filteredData.filter(function (userAccount) {
-            return userAccount.date >= fromDateValue;
+            return userAccount.date && userAccount.date >= fromDateValue;
         });
     }
 
@@ -224,7 +448,7 @@ function filterByDateRange(data) {
         );
 
         filteredData = filteredData.filter(function (userAccount) {
-            return userAccount.date <= endDate;
+            return userAccount.date && userAccount.date <= endDate;
         });
     }
 
@@ -234,21 +458,41 @@ function filterByDateRange(data) {
 function sortDataBySelectedOrder(data) {
     const sortType = DOM.sortSelect.value;
 
-    if (sortType === "newest") {
-        data.sort(function (firstAccount, secondAccount) {
-            return secondAccount.date - firstAccount.date;
-        });
-    }
+    data.sort(function (firstAccount, secondAccount) {
+        const firstTime = firstAccount.date ? firstAccount.date.getTime() : 0;
+        const secondTime = secondAccount.date ? secondAccount.date.getTime() : 0;
 
-    if (sortType === "oldest") {
-        data.sort(function (firstAccount, secondAccount) {
-            return firstAccount.date - secondAccount.date;
-        });
-    }
+        if (sortType === "oldest") {
+            return firstTime - secondTime;
+        }
+
+        return secondTime - firstTime;
+    });
 }
 
-function normalizeCategory(category) {
-    return category;
+function getMissingFileForCategory(category) {
+    const missingFilesByCategory = {
+        [CATEGORY.PENDING_REQUESTS]: {
+            input: DOM.pendingRequestsFile,
+            fileName: "pending_follow_requests.html"
+        },
+        [CATEGORY.DELETED_REQUESTS]: {
+            input: DOM.recentRequestsFile,
+            fileName: "recent_follow_requests.html"
+        },
+        [CATEGORY.RECENTLY_UNFOLLOWED]: {
+            input: DOM.recentlyUnfollowedFile,
+            fileName: "recently_unfollowed_profiles.html"
+        }
+    };
+
+    const requiredFile = missingFilesByCategory[category];
+
+    if (requiredFile && !hasSelectedFile(requiredFile.input)) {
+        return requiredFile.fileName;
+    }
+
+    return "";
 }
 
 /*=========================================
@@ -260,27 +504,46 @@ function updateCounts() {
     DOM.countDontBack.innerText = notFollowedByMe.length;
     DOM.countAllFollowers.innerText = allFollowers.length;
     DOM.countAllFollowing.innerText = allFollowing.length;
+    DOM.countPendingRequests.innerText = pendingFollowRequests.length;
+    DOM.countDeletedRequests.innerText = deletedFollowRequests.length;
+    DOM.countRecentlyUnfollowed.innerText = recentlyUnfollowed.length;
 }
 
 function displayResults() {
+    const missingFile = getMissingFileForCategory(activeCategory);
+
+    if (missingFile) {
+        DOM.liveCount.innerText = "Upload required";
+        DOM.results.innerHTML = renderEmptyState(`Please upload ${missingFile}`);
+        return;
+    }
+
     const fullData = getCurrentData();
     const filteredData = getFilteredData();
 
     DOM.liveCount.innerText = `Showing ${filteredData.length} of ${fullData.length} accounts`;
     DOM.results.innerHTML = renderUserList(filteredData);
+    attachResultCheckboxHandlers();
 }
 
 function renderUserList(users) {
+    if (users.length === 0) {
+        return renderEmptyState("No accounts match the current filters.");
+    }
+
     let html = "<ul>";
 
     users.forEach(function (userAccount) {
+        const dateText = userAccount.date ? userAccount.date.toLocaleString() : "No date";
+        const nameText = userAccount.name ? `<small>${escapeHTML(userAccount.name)}</small>` : "";
+
         html += `
         <li>
             <div>
-                <input type="checkbox" ${userAccount.checked ? "checked" : ""}
-                onchange="toggleCheck('${userAccount.user}')">
-                <a href="${userAccount.link}" target="_blank">${userAccount.user}</a>
-                <small>(${userAccount.date.toLocaleString()})</small>
+                <input type="checkbox" data-username="${escapeAttribute(userAccount.user)}" ${userAccount.checked ? "checked" : ""}>
+                <a href="${escapeAttribute(userAccount.link)}" target="_blank" rel="noopener noreferrer">${escapeHTML(userAccount.user)}</a>
+                ${nameText}
+                <small>(${escapeHTML(dateText)})</small>
             </div>
         </li>`;
     });
@@ -288,6 +551,31 @@ function renderUserList(users) {
     html += "</ul>";
 
     return html;
+}
+
+function renderEmptyState(message) {
+    return `<div class="empty-state">${escapeHTML(message)}</div>`;
+}
+
+function attachResultCheckboxHandlers() {
+    DOM.results.querySelectorAll("input[data-username]").forEach(function (checkbox) {
+        checkbox.addEventListener("change", function () {
+            toggleCheck(checkbox.dataset.username);
+        });
+    });
+}
+
+function escapeHTML(value) {
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function escapeAttribute(value) {
+    return escapeHTML(value);
 }
 
 function showProgress(total) {
@@ -326,32 +614,76 @@ function clearDateFilter() {
     USER ACTIONS
 =========================================*/
 function switchTab(category, element) {
-    activeCategory = normalizeCategory(category);
+    activeCategory = category;
 
     document.querySelectorAll(".tab").forEach(function (tab) {
         tab.classList.remove("activeTab");
     });
 
     element.classList.add("activeTab");
-    stopAutoOpen();
+    stopAutoOpen(false);
+
+    const missingFile = getMissingFileForCategory(activeCategory);
+
+    if (missingFile) {
+        alert(`Please upload ${missingFile}`);
+    }
+
     displayResults();
 }
 
 function toggleCheck(username) {
+    const normalizedUsername = normalizeUsername(username);
     const userAccount = getCurrentData().find(function (account) {
-        return account.user === username;
+        return normalizeUsername(account.user) === normalizedUsername;
     });
 
-    userAccount.checked = !userAccount.checked;
+    if (userAccount) {
+        userAccount.checked = !userAccount.checked;
+    }
+
     displayResults();
 }
 
 function copyUsernames() {
+    const missingFile = getMissingFileForCategory(activeCategory);
+
+    if (missingFile) {
+        alert(`Please upload ${missingFile}`);
+        return;
+    }
+
     const usernames = getFilteredData().map(function (userAccount) {
         return userAccount.user;
     });
 
-    navigator.clipboard.writeText(usernames.join("\n"));
+    copyTextToClipboard(usernames.join("\n"));
+}
+
+function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(function () {
+            alert("Copied!");
+        }).catch(function () {
+            fallbackCopyText(text);
+        });
+        return;
+    }
+
+    fallbackCopyText(text);
+}
+
+function fallbackCopyText(text) {
+    const textArea = document.createElement("textarea");
+
+    textArea.value = text;
+    textArea.setAttribute("readonly", "");
+    textArea.style.position = "fixed";
+    textArea.style.left = "-999px";
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand("copy");
+    document.body.removeChild(textArea);
     alert("Copied!");
 }
 
@@ -359,6 +691,13 @@ function copyUsernames() {
     AUTO OPEN FEATURES
 =========================================*/
 function toggleAutoOpen() {
+    const missingFile = getMissingFileForCategory(activeCategory);
+
+    if (missingFile) {
+        alert(`Please upload ${missingFile}`);
+        return;
+    }
+
     if (autoOpenInterval) {
         isAutoOpenPaused = !isAutoOpenPaused;
         DOM.autoButton.innerText = isAutoOpenPaused ? "Resume" : "Pause";
@@ -397,13 +736,16 @@ function startAutoLoop() {
     }, CONFIG.AUTO_OPEN_DELAY_MS);
 }
 
-function stopAutoOpen() {
+function stopAutoOpen(shouldRender = true) {
     clearInterval(autoOpenInterval);
     autoOpenInterval = null;
     autoOpenIndex = 0;
     isAutoOpenPaused = false;
     DOM.autoButton.innerText = `Start Auto Open (${getAutoOpenDelaySeconds()}s delay)`;
-    displayResults();
+
+    if (shouldRender) {
+        displayResults();
+    }
 }
 
 function calculateRemainingAutoOpenSeconds(total) {
@@ -418,10 +760,17 @@ function getAutoOpenDelaySeconds() {
     EXPORT FUNCTIONS
 =========================================*/
 function exportHTML() {
-    let html = "<html><body><ul>";
+    const missingFile = getMissingFileForCategory(activeCategory);
+
+    if (missingFile) {
+        alert(`Please upload ${missingFile}`);
+        return;
+    }
+
+    let html = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>Instagram Export</title></head><body><ul>";
 
     getFilteredData().forEach(function (userAccount) {
-        html += `<li><a href="${userAccount.link}" target="_blank">${userAccount.user}</a></li>`;
+        html += `<li><a href="${escapeAttribute(userAccount.link)}" target="_blank" rel="noopener noreferrer">${escapeHTML(userAccount.user)}</a></li>`;
     });
 
     html += "</ul></body></html>";
@@ -432,6 +781,7 @@ function exportHTML() {
     link.href = URL.createObjectURL(blob);
     link.download = CONFIG.EXPORT_FILENAME;
     link.click();
+    URL.revokeObjectURL(link.href);
 }
 
 /*=========================================
