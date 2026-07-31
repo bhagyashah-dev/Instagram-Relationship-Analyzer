@@ -7,6 +7,11 @@ const CONFIG = {
     INSTAGRAM_PROFILE_BASE_URL: "https://www.instagram.com/",
     OPTIONAL_UPLOADS_STORAGE_KEY: "instagramAnalyzerOptionalUploadsExpanded",
     OPTIONAL_STATS_STORAGE_KEY: "instagramAnalyzerOptionalStatsExpanded",
+    SESSION_DB_NAME: "instamirror-session-db",
+    SESSION_DB_VERSION: 1,
+    SESSION_STORE_NAME: "sessions",
+    SESSION_RECORD_KEY: "latest",
+    SESSION_SCHEMA_VERSION: 1,
     RENDER_BATCH_SIZE: 300,
     END_OF_DAY_HOURS: 23,
     END_OF_DAY_MINUTES: 59,
@@ -56,6 +61,13 @@ let autoOpenQueue = [];
 let isAutoOpenPaused = false;
 let renderBatchToken = 0;
 let displayFrame = null;
+let pendingServiceWorker = null;
+let isRefreshingForUpdate = false;
+let optionalDataAvailability = {
+    pendingRequests: false,
+    recentRequests: false,
+    recentlyUnfollowed: false
+};
 
 /*=========================================
     INITIALIZATION
@@ -79,6 +91,17 @@ const DOM = {
     liveCount: document.getElementById("liveCount"),
     resultsDescription: document.getElementById("resultsDescription"),
     results: document.getElementById("results"),
+    sessionLastSaved: document.getElementById("sessionLastSaved"),
+    saveSessionBtn: document.getElementById("saveSessionBtn"),
+    loadSessionBtn: document.getElementById("loadSessionBtn"),
+    deleteSessionBtn: document.getElementById("deleteSessionBtn"),
+    sessionPrompt: document.getElementById("sessionPrompt"),
+    sessionPromptMeta: document.getElementById("sessionPromptMeta"),
+    continueSessionBtn: document.getElementById("continueSessionBtn"),
+    startNewSessionBtn: document.getElementById("startNewSessionBtn"),
+    updateToast: document.getElementById("updateToast"),
+    refreshUpdateBtn: document.getElementById("refreshUpdateBtn"),
+    dismissUpdateBtn: document.getElementById("dismissUpdateBtn"),
     countNotBack: document.getElementById("countNotBack"),
     countMutuals: document.getElementById("countMutuals"),
     countDontBack: document.getElementById("countDontBack"),
@@ -112,6 +135,8 @@ DOM.results.addEventListener("change", function (event) {
 });
 
 initializeCollapsiblePanels();
+bindSessionControls();
+initializeSavedSessionPrompt();
 registerServiceWorker();
 
 /*=========================================
@@ -197,6 +222,477 @@ function setSessionBoolean(key, value) {
 }
 
 /*=========================================
+    SAVED SESSIONS
+=========================================*/
+function bindSessionControls() {
+    if (DOM.saveSessionBtn) {
+        DOM.saveSessionBtn.addEventListener("click", function () {
+            saveCurrentSession({ silent: false });
+        });
+    }
+
+    if (DOM.loadSessionBtn) {
+        DOM.loadSessionBtn.addEventListener("click", loadSavedSessionFromControl);
+    }
+
+    if (DOM.deleteSessionBtn) {
+        DOM.deleteSessionBtn.addEventListener("click", deleteSavedSessionFromControl);
+    }
+
+    if (DOM.continueSessionBtn) {
+        DOM.continueSessionBtn.addEventListener("click", restoreLatestSavedSession);
+    }
+
+    if (DOM.startNewSessionBtn) {
+        DOM.startNewSessionBtn.addEventListener("click", startNewSession);
+    }
+
+    if (DOM.refreshUpdateBtn) {
+        DOM.refreshUpdateBtn.addEventListener("click", refreshToLatestVersion);
+    }
+
+    if (DOM.dismissUpdateBtn) {
+        DOM.dismissUpdateBtn.addEventListener("click", hideUpdateToast);
+    }
+}
+
+async function initializeSavedSessionPrompt() {
+    const savedSession = await getSavedSessionSafely();
+
+    updateSessionStatus(savedSession);
+
+    if (savedSession && DOM.sessionPrompt && !hasAnyAnalysisData()) {
+        DOM.sessionPromptMeta.innerText = `Last Saved: ${formatSavedAt(savedSession.savedAt)}`;
+        DOM.sessionPrompt.classList.remove("is-hidden");
+    }
+}
+
+async function loadSavedSessionFromControl() {
+    const savedSession = await getSavedSessionSafely();
+
+    if (!savedSession) {
+        alert("No saved session found.");
+        updateSessionStatus(null);
+        return;
+    }
+
+    restoreSession(savedSession);
+    hideSessionPrompt();
+    alert("Saved session loaded.");
+}
+
+async function restoreLatestSavedSession() {
+    const savedSession = await getSavedSessionSafely();
+
+    if (!savedSession) {
+        hideSessionPrompt();
+        alert("No saved session found.");
+        updateSessionStatus(null);
+        return;
+    }
+
+    restoreSession(savedSession);
+    hideSessionPrompt();
+}
+
+async function startNewSession() {
+    try {
+        await deleteSavedSession();
+        resetAnalysisState();
+        hideSessionPrompt();
+        updateSessionStatus(null);
+    } catch (error) {
+        alert("Unable to clear the saved session in this browser.");
+    }
+}
+
+async function deleteSavedSessionFromControl() {
+    const confirmed = window.confirm("Delete your saved InstaMirror session from this device?");
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        await deleteSavedSession();
+        updateSessionStatus(null);
+        alert("Saved session deleted.");
+    } catch (error) {
+        alert("Unable to delete the saved session in this browser.");
+    }
+}
+
+async function saveCurrentSession(options = {}) {
+    const silent = Boolean(options.silent);
+
+    if (!hasAnyAnalysisData()) {
+        if (!silent) {
+            alert("Upload and compare your Instagram export before saving a session.");
+        }
+        return;
+    }
+
+    try {
+        const session = buildSavedSession();
+
+        await putSavedSession(session);
+        updateSessionStatus(session);
+
+        if (!silent) {
+            alert("Session saved on this device.");
+        }
+    } catch (error) {
+        if (!silent) {
+            alert("Unable to save this session. Your browser may have blocked local storage or run out of space.");
+        }
+    }
+}
+
+function buildSavedSession() {
+    return {
+        key: CONFIG.SESSION_RECORD_KEY,
+        schemaVersion: CONFIG.SESSION_SCHEMA_VERSION,
+        savedAt: new Date().toISOString(),
+        activeCategory: activeCategory,
+        optionalDataAvailability: { ...optionalDataAvailability },
+        lists: {
+            allFollowers: serializeAccounts(allFollowers),
+            allFollowing: serializeAccounts(allFollowing),
+            mutuals: serializeAccounts(mutuals),
+            notFollowingBack: serializeAccounts(notFollowingBack),
+            notFollowedByMe: serializeAccounts(notFollowedByMe),
+            pendingFollowRequests: serializeAccounts(pendingFollowRequests),
+            recentFollowRequests: serializeAccounts(recentFollowRequests),
+            deletedFollowRequests: serializeAccounts(deletedFollowRequests),
+            recentlyUnfollowed: serializeAccounts(recentlyUnfollowed)
+        }
+    };
+}
+
+function restoreSession(session) {
+    const lists = session.lists || {};
+
+    allFollowers = restoreAccounts(lists.allFollowers);
+    allFollowing = restoreAccounts(lists.allFollowing);
+    pendingFollowRequests = restoreAccounts(lists.pendingFollowRequests);
+    recentFollowRequests = restoreAccounts(lists.recentFollowRequests);
+    recentlyUnfollowed = restoreAccounts(lists.recentlyUnfollowed);
+    mutuals = restoreDerivedAccounts(lists.mutuals, allFollowing);
+    notFollowingBack = restoreDerivedAccounts(lists.notFollowingBack, allFollowing);
+    notFollowedByMe = restoreDerivedAccounts(lists.notFollowedByMe, allFollowers);
+    deletedFollowRequests = restoreDerivedAccounts(lists.deletedFollowRequests, recentFollowRequests);
+
+    optionalDataAvailability = normalizeOptionalAvailability(session.optionalDataAvailability);
+    activeCategory = isKnownCategory(session.activeCategory) ? session.activeCategory : CATEGORY.NOT_FOLLOWING_BACK;
+
+    resetFiltersToDefaults();
+    DOM.controlsSection.classList.remove("is-hidden");
+    updateActiveTab();
+    updateCounts();
+    updateSessionStatus(session);
+    displayResults();
+}
+
+function serializeAccounts(accounts) {
+    return accounts.map(function (account) {
+        return {
+            user: account.user,
+            normalizedUser: getNormalizedUser(account),
+            name: account.name || "",
+            link: account.link || createInstagramProfileLink(account.user),
+            date: serializeDate(account.date),
+            checked: Boolean(account.checked)
+        };
+    });
+}
+
+function restoreAccounts(accounts) {
+    if (!Array.isArray(accounts)) {
+        return [];
+    }
+
+    return accounts.map(function (account) {
+        return {
+            user: account.user || "",
+            normalizedUser: account.normalizedUser || normalizeUsername(account.user),
+            name: account.name || "",
+            link: account.link || createInstagramProfileLink(account.user || ""),
+            date: restoreDate(account.date),
+            checked: Boolean(account.checked)
+        };
+    }).filter(function (account) {
+        return Boolean(account.user);
+    });
+}
+
+function restoreDerivedAccounts(accounts, sourceAccounts) {
+    const sourceMap = createUserMap(sourceAccounts);
+
+    return restoreAccounts(accounts).map(function (account) {
+        const sourceAccount = sourceMap.get(getNormalizedUser(account));
+
+        if (!sourceAccount) {
+            return account;
+        }
+
+        sourceAccount.checked = account.checked;
+        return sourceAccount;
+    });
+}
+
+function serializeDate(date) {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+        return "";
+    }
+
+    return date.toISOString();
+}
+
+function restoreDate(date) {
+    if (!date) {
+        return null;
+    }
+
+    const restoredDate = date instanceof Date ? date : new Date(date);
+
+    return Number.isNaN(restoredDate.getTime()) ? null : restoredDate;
+}
+
+function normalizeOptionalAvailability(availability = {}) {
+    return {
+        pendingRequests: Boolean(availability.pendingRequests || pendingFollowRequests.length),
+        recentRequests: Boolean(availability.recentRequests || recentFollowRequests.length),
+        recentlyUnfollowed: Boolean(availability.recentlyUnfollowed || recentlyUnfollowed.length)
+    };
+}
+
+function hasAnyAnalysisData() {
+    return allFollowers.length > 0 || allFollowing.length > 0 || pendingFollowRequests.length > 0 || recentlyUnfollowed.length > 0;
+}
+
+function resetFiltersToDefaults() {
+    DOM.searchBox.value = "";
+    DOM.sortSelect.value = "newest";
+    DOM.fromDate.value = "";
+    DOM.toDate.value = "";
+
+    const allFilter = document.querySelector('input[name="checkFilter"][value="all"]');
+
+    if (allFilter) {
+        allFilter.checked = true;
+    }
+}
+
+function resetAnalysisState() {
+    notFollowingBack = [];
+    mutuals = [];
+    notFollowedByMe = [];
+    allFollowers = [];
+    allFollowing = [];
+    pendingFollowRequests = [];
+    recentFollowRequests = [];
+    deletedFollowRequests = [];
+    recentlyUnfollowed = [];
+    activeCategory = CATEGORY.NOT_FOLLOWING_BACK;
+    optionalDataAvailability = normalizeOptionalAvailability();
+
+    resetFiltersToDefaults();
+    resetFileInputs();
+    updateActiveTab();
+    updateCounts();
+    DOM.controlsSection.classList.add("is-hidden");
+    DOM.liveCount.innerText = "";
+    DOM.results.innerHTML = "";
+    updateResultsDescription();
+}
+
+function resetFileInputs() {
+    const defaultLabels = new Map([
+        [DOM.followersFile, "Choose followers.html"],
+        [DOM.followingFile, "Choose following.html"],
+        [DOM.pendingRequestsFile, "Choose pending_follow_requests.html"],
+        [DOM.recentRequestsFile, "Choose recent_follow_requests.html"],
+        [DOM.recentlyUnfollowedFile, "Choose recently_unfollowed_profiles.html"]
+    ]);
+
+    defaultLabels.forEach(function (labelText, input) {
+        if (!input) {
+            return;
+        }
+
+        input.value = "";
+
+        const label = input.closest(".file-picker");
+        const text = label ? label.querySelector("span") : null;
+
+        if (text) {
+            text.textContent = labelText;
+        }
+    });
+}
+
+function updateActiveTab() {
+    document.querySelectorAll(".tab").forEach(function (tab) {
+        tab.classList.toggle("activeTab", tab.dataset.category === activeCategory);
+    });
+
+    if (isOptionalCategory(activeCategory)) {
+        setCollapsibleState({
+            panel: DOM.optionalStats,
+            button: DOM.optionalStatsToggle,
+            expanded: true,
+            showLabel: "Show Optional Statistics",
+            hideLabel: "Hide Optional Statistics"
+        });
+        setSessionBoolean(CONFIG.OPTIONAL_STATS_STORAGE_KEY, true);
+    }
+}
+
+function isOptionalCategory(category) {
+    return category === CATEGORY.PENDING_REQUESTS ||
+        category === CATEGORY.DELETED_REQUESTS ||
+        category === CATEGORY.RECENTLY_UNFOLLOWED;
+}
+
+function isKnownCategory(category) {
+    return Object.keys(CATEGORY_DESCRIPTIONS).includes(category);
+}
+
+function hideSessionPrompt() {
+    if (DOM.sessionPrompt) {
+        DOM.sessionPrompt.classList.add("is-hidden");
+    }
+}
+
+function updateSessionStatus(session) {
+    if (!DOM.sessionLastSaved) {
+        return;
+    }
+
+    DOM.sessionLastSaved.innerText = session && session.savedAt
+        ? `Last Saved: ${formatSavedAt(session.savedAt)}`
+        : "Last Saved: No saved session";
+}
+
+function formatSavedAt(value) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Unknown";
+    }
+
+    const now = new Date();
+    const isToday = date.toDateString() === now.toDateString();
+    const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+    if (isToday) {
+        return `Today, ${time}`;
+    }
+
+    return `${date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}, ${time}`;
+}
+
+async function getSavedSessionSafely() {
+    try {
+        return await getSavedSession();
+    } catch (error) {
+        updateSessionStatus(null);
+        return null;
+    }
+}
+
+function openSessionDatabase() {
+    return new Promise(function (resolve, reject) {
+        if (!("indexedDB" in window)) {
+            reject(new Error("IndexedDB is not available."));
+            return;
+        }
+
+        const request = indexedDB.open(CONFIG.SESSION_DB_NAME, CONFIG.SESSION_DB_VERSION);
+
+        request.onupgradeneeded = function () {
+            const database = request.result;
+
+            if (!database.objectStoreNames.contains(CONFIG.SESSION_STORE_NAME)) {
+                database.createObjectStore(CONFIG.SESSION_STORE_NAME, { keyPath: "key" });
+            }
+        };
+
+        request.onsuccess = function () {
+            resolve(request.result);
+        };
+
+        request.onerror = function () {
+            reject(request.error);
+        };
+    });
+}
+
+function getSavedSession() {
+    return new Promise(function (resolve, reject) {
+        openSessionDatabase().then(function (database) {
+            const transaction = database.transaction(CONFIG.SESSION_STORE_NAME, "readonly");
+            const store = transaction.objectStore(CONFIG.SESSION_STORE_NAME);
+            const request = store.get(CONFIG.SESSION_RECORD_KEY);
+
+            request.onsuccess = function () {
+                resolve(request.result || null);
+            };
+
+            request.onerror = function () {
+                reject(request.error);
+            };
+
+            transaction.oncomplete = function () {
+                database.close();
+            };
+        }).catch(reject);
+    });
+}
+
+function putSavedSession(session) {
+    return new Promise(function (resolve, reject) {
+        openSessionDatabase().then(function (database) {
+            const transaction = database.transaction(CONFIG.SESSION_STORE_NAME, "readwrite");
+            const store = transaction.objectStore(CONFIG.SESSION_STORE_NAME);
+
+            store.put(session);
+
+            transaction.oncomplete = function () {
+                database.close();
+                resolve();
+            };
+
+            transaction.onerror = function () {
+                database.close();
+                reject(transaction.error);
+            };
+        }).catch(reject);
+    });
+}
+
+function deleteSavedSession() {
+    return new Promise(function (resolve, reject) {
+        openSessionDatabase().then(function (database) {
+            const transaction = database.transaction(CONFIG.SESSION_STORE_NAME, "readwrite");
+            const store = transaction.objectStore(CONFIG.SESSION_STORE_NAME);
+
+            store.delete(CONFIG.SESSION_RECORD_KEY);
+
+            transaction.oncomplete = function () {
+                database.close();
+                resolve();
+            };
+
+            transaction.onerror = function () {
+                database.close();
+                reject(transaction.error);
+            };
+        }).catch(reject);
+    });
+}
+
+/*=========================================
     PROGRESSIVE WEB APP
 =========================================*/
 function registerServiceWorker() {
@@ -205,10 +701,65 @@ function registerServiceWorker() {
     }
 
     window.addEventListener("load", function () {
-        navigator.serviceWorker.register("sw.js").catch(function () {
+        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (registration) {
+            handleServiceWorkerRegistration(registration);
+            registration.update().catch(function () {
+                return;
+            });
+        }).catch(function () {
             return;
         });
     });
+
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (isRefreshingForUpdate) {
+            window.location.reload();
+        }
+    });
+}
+
+function handleServiceWorkerRegistration(registration) {
+    if (registration.waiting && navigator.serviceWorker.controller) {
+        showUpdateToast(registration.waiting);
+    }
+
+    registration.addEventListener("updatefound", function () {
+        const installingWorker = registration.installing;
+
+        if (!installingWorker) {
+            return;
+        }
+
+        installingWorker.addEventListener("statechange", function () {
+            if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+                showUpdateToast(installingWorker);
+            }
+        });
+    });
+}
+
+function showUpdateToast(worker) {
+    pendingServiceWorker = worker;
+
+    if (DOM.updateToast) {
+        DOM.updateToast.classList.remove("is-hidden");
+    }
+}
+
+function hideUpdateToast() {
+    if (DOM.updateToast) {
+        DOM.updateToast.classList.add("is-hidden");
+    }
+}
+
+function refreshToLatestVersion() {
+    if (!pendingServiceWorker) {
+        window.location.reload();
+        return;
+    }
+
+    isRefreshingForUpdate = true;
+    pendingServiceWorker.postMessage({ type: "SKIP_WAITING" });
 }
 
 function isTypingInFormControl(element) {
@@ -459,12 +1010,18 @@ async function compare() {
     pendingFollowRequests = extractRequestUsers(pendingRequestsHtml);
     recentFollowRequests = extractRequestUsers(recentRequestsHtml);
     recentlyUnfollowed = extractRequestUsers(recentlyUnfollowedHtml);
+    optionalDataAvailability = {
+        pendingRequests: hasSelectedFile(DOM.pendingRequestsFile),
+        recentRequests: hasSelectedFile(DOM.recentRequestsFile),
+        recentlyUnfollowed: hasSelectedFile(DOM.recentlyUnfollowedFile)
+    };
 
     calculateRelationshipLists();
 
     DOM.controlsSection.classList.remove("is-hidden");
     updateCounts();
     displayResults();
+    saveCurrentSession({ silent: true });
 }
 
 function calculateRelationshipLists() {
@@ -630,25 +1187,32 @@ function getMissingFileForCategory(category) {
     const missingFilesByCategory = {
         [CATEGORY.PENDING_REQUESTS]: {
             input: DOM.pendingRequestsFile,
+            source: "pendingRequests",
             fileName: "pending_follow_requests.html"
         },
         [CATEGORY.DELETED_REQUESTS]: {
             input: DOM.recentRequestsFile,
+            source: "recentRequests",
             fileName: "recent_follow_requests.html"
         },
         [CATEGORY.RECENTLY_UNFOLLOWED]: {
             input: DOM.recentlyUnfollowedFile,
+            source: "recentlyUnfollowed",
             fileName: "recently_unfollowed_profiles.html"
         }
     };
 
     const requiredFile = missingFilesByCategory[category];
 
-    if (requiredFile && !hasSelectedFile(requiredFile.input)) {
+    if (requiredFile && !isOptionalSourceAvailable(requiredFile.source, requiredFile.input)) {
         return requiredFile.fileName;
     }
 
     return "";
+}
+
+function isOptionalSourceAvailable(source, input) {
+    return Boolean(optionalDataAvailability[source] || hasSelectedFile(input));
 }
 
 /*=========================================

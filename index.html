@@ -51,6 +51,19 @@
                     </ul>
                 </section>
 
+                <section class="session-card" aria-labelledby="sessionHeading">
+                    <div>
+                        <p class="section-kicker">Session</p>
+                        <h3 id="sessionHeading">Saved analysis</h3>
+                        <p id="sessionLastSaved" class="session-meta">Last Saved: No saved session</p>
+                    </div>
+                    <div class="session-actions">
+                        <button type="button" id="saveSessionBtn" class="button button-secondary">Save Session</button>
+                        <button type="button" id="loadSessionBtn" class="button button-light">Load Session</button>
+                        <button type="button" id="deleteSessionBtn" class="button button-danger">Delete Session</button>
+                    </div>
+                </section>
+
                 <div class="upload-grid required-upload-grid">
                     <article class="upload-card">
                         <div class="upload-icon" aria-hidden="true">&#128100;</div>
@@ -139,7 +152,7 @@
                 </div>
 
                 <div class="tabs stats-grid required-stats-grid">
-                    <span class="tab stat-card accent-blue" onclick="switchTab('allFollowers', this)">
+                    <span class="tab stat-card accent-blue" data-category="allFollowers" onclick="switchTab('allFollowers', this)">
                         <span class="stat-icon" aria-hidden="true">&#128100;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Followers</span>
@@ -147,7 +160,7 @@
                         </span>
                     </span>
 
-                    <span class="tab stat-card accent-purple" onclick="switchTab('allFollowing', this)">
+                    <span class="tab stat-card accent-purple" data-category="allFollowing" onclick="switchTab('allFollowing', this)">
                         <span class="stat-icon" aria-hidden="true">&#8594;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Following</span>
@@ -155,7 +168,7 @@
                         </span>
                     </span>
 
-                    <span class="tab stat-card accent-green" onclick="switchTab('mutuals', this)">
+                    <span class="tab stat-card accent-green" data-category="mutuals" onclick="switchTab('mutuals', this)">
                         <span class="stat-icon" aria-hidden="true">&#8644;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Mutuals</span>
@@ -163,7 +176,7 @@
                         </span>
                     </span>
 
-                    <span class="tab stat-card accent-red activeTab" onclick="switchTab('notFollowingBack', this)">
+                    <span class="tab stat-card accent-red activeTab" data-category="notFollowingBack" onclick="switchTab('notFollowingBack', this)">
                         <span class="stat-icon" aria-hidden="true">&#10005;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Not Following Back</span>
@@ -171,7 +184,7 @@
                         </span>
                     </span>
 
-                    <span class="tab stat-card accent-orange" onclick="switchTab('notFollowedByMe', this)">
+                    <span class="tab stat-card accent-orange" data-category="notFollowedByMe" onclick="switchTab('notFollowedByMe', this)">
                         <span class="stat-icon" aria-hidden="true">&#8635;</span>
                         <span class="stat-copy">
                             <span class="stat-label">I Don't Follow Back</span>
@@ -189,7 +202,7 @@
 
                 <div id="optionalStats" class="collapsible-panel optional-stats-panel" aria-label="Optional statistics">
                     <div class="tabs stats-grid optional-stats-grid">
-                    <span class="tab stat-card accent-teal" onclick="switchTab('pendingRequests', this)">
+                    <span class="tab stat-card accent-teal" data-category="pendingRequests" onclick="switchTab('pendingRequests', this)">
                         <span class="stat-icon" aria-hidden="true">&#9203;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Pending Requests</span>
@@ -197,7 +210,7 @@
                         </span>
                     </span>
 
-                    <span class="tab stat-card accent-pink" onclick="switchTab('deletedRequests', this)">
+                    <span class="tab stat-card accent-pink" data-category="deletedRequests" onclick="switchTab('deletedRequests', this)">
                         <span class="stat-icon" aria-hidden="true">&#9003;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Deleted Requests</span>
@@ -205,7 +218,7 @@
                         </span>
                     </span>
 
-                    <span class="tab stat-card accent-slate" onclick="switchTab('recentlyUnfollowed', this)">
+                    <span class="tab stat-card accent-slate" data-category="recentlyUnfollowed" onclick="switchTab('recentlyUnfollowed', this)">
                         <span class="stat-icon" aria-hidden="true">&#8722;</span>
                         <span class="stat-copy">
                             <span class="stat-label">Recently Unfollowed</span>
@@ -292,6 +305,29 @@
                 <div id="results" class="card results-card"></div>
             </section>
         </main>
+    </div>
+
+    <div id="sessionPrompt" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="sessionPromptTitle">
+        <section class="modal-card">
+            <p class="section-kicker">Previous Session Found</p>
+            <h2 id="sessionPromptTitle">Continue with your saved Instagram data?</h2>
+            <p id="sessionPromptMeta" class="session-meta">Your saved analysis is stored locally on this device.</p>
+            <div class="modal-actions">
+                <button type="button" id="continueSessionBtn" class="button button-primary">Continue</button>
+                <button type="button" id="startNewSessionBtn" class="button button-light">Start New Session</button>
+            </div>
+        </section>
+    </div>
+
+    <div id="updateToast" class="update-toast is-hidden" role="status" aria-live="polite">
+        <div>
+            <strong>&#10024; A new version of InstaMirror is available.</strong>
+            <span>Refresh to load the latest offline-ready app.</span>
+        </div>
+        <div class="update-actions">
+            <button type="button" id="refreshUpdateBtn" class="button button-primary">Refresh Now</button>
+            <button type="button" id="dismissUpdateBtn" class="button button-light" aria-label="Dismiss update notification">&times;</button>
+        </div>
     </div>
 
     <script src="script.js"></script>

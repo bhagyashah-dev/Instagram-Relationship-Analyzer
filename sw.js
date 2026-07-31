@@ -1,4 +1,5 @@
-const CACHE_NAME = "instamirror-v2";
+const CACHE_PREFIX = "instamirror-";
+const CACHE_NAME = "instamirror-v3";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
@@ -20,7 +21,6 @@ self.addEventListener("install", function (event) {
             return cache.addAll(STATIC_ASSETS);
         })
     );
-    self.skipWaiting();
 });
 
 self.addEventListener("activate", function (event) {
@@ -29,7 +29,7 @@ self.addEventListener("activate", function (event) {
             return Promise.all(
                 cacheNames
                     .filter(function (cacheName) {
-                        return cacheName !== CACHE_NAME;
+                        return cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME;
                     })
                     .map(function (cacheName) {
                         return caches.delete(cacheName);
@@ -40,8 +40,35 @@ self.addEventListener("activate", function (event) {
     self.clients.claim();
 });
 
+self.addEventListener("message", function (event) {
+    if (event.data && event.data.type === "SKIP_WAITING") {
+        self.skipWaiting();
+    }
+});
+
 self.addEventListener("fetch", function (event) {
     if (event.request.method !== "GET") {
+        return;
+    }
+
+    const requestUrl = new URL(event.request.url);
+
+    if (requestUrl.origin !== self.location.origin) {
+        return;
+    }
+
+    if (event.request.mode === "navigate") {
+        event.respondWith(
+            fetch(event.request).catch(function () {
+                return caches.match("./index.html").then(function (cachedResponse) {
+                    return cachedResponse || caches.match("./");
+                });
+            })
+        );
+        return;
+    }
+
+    if (!isStaticAssetRequest(requestUrl)) {
         return;
     }
 
@@ -51,3 +78,9 @@ self.addEventListener("fetch", function (event) {
         })
     );
 });
+
+function isStaticAssetRequest(requestUrl) {
+    return STATIC_ASSETS.some(function (asset) {
+        return new URL(asset, self.location.href).href === requestUrl.href;
+    });
+}
