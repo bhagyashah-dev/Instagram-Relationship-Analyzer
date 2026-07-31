@@ -3,18 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instagram Relationship Analyzer</title>
+    <meta name="description" content="InstaMirror is a private, offline Instagram relationship analyzer that runs locally in your browser.">
+    <meta name="theme-color" content="#121018">
+    <meta name="application-name" content="InstaMirror">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="InstaMirror">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>InstaMirror</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/icon-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/icon-48.png">
+    <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="dark">
     <div class="app-shell">
         <header class="page-header">
-            <div class="brand-icon" aria-hidden="true">
-                <span></span>
-            </div>
+            <img class="brand-icon" src="assets/logo.svg" alt="" aria-hidden="true" width="76" height="76">
             <p class="eyebrow">Private browser-based analyzer</p>
-            <h1>Instagram Relationship Analyzer</h1>
-            <p class="subtitle">Analyze your Instagram followers, following, requests, and unfollowed profiles completely offline.</p>
+            <h1>InstaMirror</h1>
+            <p class="subtitle">A privacy-first Instagram relationship analyzer for exploring followers, following, requests, and connections from your data export.</p>
             <button type="button" class="button button-ghost" onclick="toggleDark()">Toggle Dark Mode</button>
         </header>
 
@@ -26,6 +37,19 @@
                         <h2 id="uploadHeading" class="section-heading">Upload your Instagram export files</h2>
                     </div>
                 </div>
+
+                <section class="privacy-card" aria-labelledby="privacyHeading">
+                    <div>
+                        <p class="section-kicker">Privacy First</p>
+                        <h3 id="privacyHeading">Fully Functional also when Offline</h3>
+                    </div>
+                    <ul class="privacy-list">
+                        <li><span aria-hidden="true">&#10003;</span>No Instagram Login or Password Required</li>
+                        <li><span aria-hidden="true">&#10003;</span>Everything Runs Locally on Your Device</li>
+                        <li><span aria-hidden="true">&#10003;</span>We Never Collect or Store Your Data</li>
+                        <li><span aria-hidden="true">&#10003;</span>Your Data Never Leaves Your Device</li>
+                    </ul>
+                </section>
 
                 <div class="upload-grid required-upload-grid">
                     <article class="upload-card">
@@ -203,7 +227,7 @@
                 <div class="controls-grid">
                     <label class="control-field search-field" for="searchBox">
                         <span>Search username</span>
-                        <input type="text" id="searchBox" placeholder="Search..." onkeyup="displayResults()">
+                        <input type="text" id="searchBox" placeholder="Search..." oninput="scheduleDisplayResults()">
                     </label>
 
                     <label class="control-field" for="sortSelect">

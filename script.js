@@ -3,10 +3,11 @@
 =========================================*/
 const CONFIG = {
     AUTO_OPEN_DELAY_MS: 4000,
-    EXPORT_FILENAME: "instagram_export.html",
+    EXPORT_FILENAME: "instamirror_export.html",
     INSTAGRAM_PROFILE_BASE_URL: "https://www.instagram.com/",
     OPTIONAL_UPLOADS_STORAGE_KEY: "instagramAnalyzerOptionalUploadsExpanded",
     OPTIONAL_STATS_STORAGE_KEY: "instagramAnalyzerOptionalStatsExpanded",
+    RENDER_BATCH_SIZE: 300,
     END_OF_DAY_HOURS: 23,
     END_OF_DAY_MINUTES: 59,
     END_OF_DAY_SECONDS: 59,
@@ -53,6 +54,8 @@ let autoOpenInterval = null;
 let autoOpenIndex = 0;
 let autoOpenQueue = [];
 let isAutoOpenPaused = false;
+let renderBatchToken = 0;
+let displayFrame = null;
 
 /*=========================================
     INITIALIZATION
@@ -87,6 +90,10 @@ const DOM = {
 };
 
 document.addEventListener("keydown", function (event) {
+    if (isTypingInFormControl(event.target)) {
+        return;
+    }
+
     if (event.key.toLowerCase() === "a") {
         toggleAutoOpen();
     }
@@ -98,7 +105,14 @@ document.querySelectorAll(".file-picker input").forEach(function (input) {
     });
 });
 
+DOM.results.addEventListener("change", function (event) {
+    if (event.target.matches("input[data-username]")) {
+        toggleCheck(event.target.dataset.username);
+    }
+});
+
 initializeCollapsiblePanels();
+registerServiceWorker();
 
 /*=========================================
     COLLAPSIBLE PANELS
@@ -180,6 +194,25 @@ function setSessionBoolean(key, value) {
     } catch (error) {
         return;
     }
+}
+
+/*=========================================
+    PROGRESSIVE WEB APP
+=========================================*/
+function registerServiceWorker() {
+    if (!("serviceWorker" in navigator) || !window.isSecureContext) {
+        return;
+    }
+
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function () {
+            return;
+        });
+    });
+}
+
+function isTypingInFormControl(element) {
+    return Boolean(element && element.closest("input, textarea, select"));
 }
 
 /*=========================================
@@ -282,6 +315,7 @@ function getAccountBlocks(container) {
 function parseAccountBlock(block) {
     const fields = extractTableFields(block);
     const username = fields.Username || getLegacyUsername(block);
+    const normalizedUsername = normalizeUsername(username);
 
     if (!username) {
         return null;
@@ -289,6 +323,7 @@ function parseAccountBlock(block) {
 
     return {
         user: username,
+        normalizedUser: normalizedUsername,
         name: fields.Name || "",
         link: getAccountLink(block, username),
         date: getAccountDate(block),
@@ -442,7 +477,7 @@ function calculateRelationshipLists() {
     const followingMap = createUserMap(allFollowing);
 
     allFollowing.forEach(function (userAccount) {
-        if (!followerMap.has(normalizeUsername(userAccount.user))) {
+        if (!followerMap.has(getNormalizedUser(userAccount))) {
             notFollowingBack.push(userAccount);
         } else {
             mutuals.push(userAccount);
@@ -450,13 +485,13 @@ function calculateRelationshipLists() {
     });
 
     allFollowers.forEach(function (userAccount) {
-        if (!followingMap.has(normalizeUsername(userAccount.user))) {
+        if (!followingMap.has(getNormalizedUser(userAccount))) {
             notFollowedByMe.push(userAccount);
         }
     });
 
     recentFollowRequests.forEach(function (userAccount) {
-        if (!followingMap.has(normalizeUsername(userAccount.user))) {
+        if (!followingMap.has(getNormalizedUser(userAccount))) {
             deletedFollowRequests.push(userAccount);
         }
     });
@@ -466,7 +501,7 @@ function createUserMap(users) {
     const userMap = new Map();
 
     users.forEach(function (userAccount) {
-        userMap.set(normalizeUsername(userAccount.user), userAccount);
+        userMap.set(getNormalizedUser(userAccount), userAccount);
     });
 
     return userMap;
@@ -474,6 +509,10 @@ function createUserMap(users) {
 
 function normalizeUsername(username) {
     return String(username || "").trim().toLowerCase();
+}
+
+function getNormalizedUser(userAccount) {
+    return userAccount.normalizedUser || normalizeUsername(userAccount.user);
 }
 
 function getCurrentData() {
@@ -506,7 +545,7 @@ function filterBySearch(data) {
     const searchTerm = DOM.searchBox.value.toLowerCase();
 
     return data.filter(function (userAccount) {
-        return userAccount.user.toLowerCase().includes(searchTerm);
+        return getNormalizedUser(userAccount).includes(searchTerm);
     });
 }
 
@@ -579,8 +618,8 @@ function sortDataBySelectedOrder(data) {
 
 function sortDataByUsername(data, sortType) {
     data.sort(function (firstAccount, secondAccount) {
-        const firstUsername = normalizeUsername(firstAccount.user);
-        const secondUsername = normalizeUsername(secondAccount.user);
+        const firstUsername = getNormalizedUser(firstAccount);
+        const secondUsername = getNormalizedUser(secondAccount);
         const comparison = firstUsername.localeCompare(secondUsername);
 
         return sortType === "za" ? -comparison : comparison;
@@ -627,6 +666,12 @@ function updateCounts() {
 }
 
 function displayResults() {
+    if (displayFrame) {
+        window.cancelAnimationFrame(displayFrame);
+        displayFrame = null;
+    }
+
+    const currentRenderToken = ++renderBatchToken;
     const missingFile = getMissingFileForCategory(activeCategory);
 
     updateResultsDescription();
@@ -641,8 +686,23 @@ function displayResults() {
     const filteredData = getFilteredData();
 
     DOM.liveCount.innerText = `Showing ${filteredData.length} of ${fullData.length} accounts`;
-    DOM.results.innerHTML = renderUserList(filteredData);
-    attachResultCheckboxHandlers();
+    renderResultsInBatches(filteredData, currentRenderToken);
+}
+
+function scheduleDisplayResults() {
+    if (!("requestAnimationFrame" in window)) {
+        displayResults();
+        return;
+    }
+
+    if (displayFrame) {
+        window.cancelAnimationFrame(displayFrame);
+    }
+
+    displayFrame = window.requestAnimationFrame(function () {
+        displayFrame = null;
+        displayResults();
+    });
 }
 
 function updateResultsDescription() {
@@ -654,7 +714,52 @@ function renderUserList(users) {
         return renderEmptyState("No accounts match the current filters.");
     }
 
-    let html = "<ul>";
+    return `<ul>${renderUserItems(users)}</ul>`;
+}
+
+function renderResultsInBatches(users, currentRenderToken) {
+    if (users.length === 0) {
+        DOM.results.innerHTML = renderEmptyState("No accounts match the current filters.");
+        return;
+    }
+
+    DOM.results.innerHTML = '<ul id="resultsList"></ul>';
+    appendUserBatch(users, 0, currentRenderToken);
+}
+
+function appendUserBatch(users, startIndex, currentRenderToken) {
+    if (currentRenderToken !== renderBatchToken) {
+        return;
+    }
+
+    const resultsList = document.getElementById("resultsList");
+
+    if (!resultsList) {
+        return;
+    }
+
+    const endIndex = Math.min(startIndex + CONFIG.RENDER_BATCH_SIZE, users.length);
+
+    resultsList.insertAdjacentHTML("beforeend", renderUserItems(users.slice(startIndex, endIndex)));
+
+    if (endIndex < users.length) {
+        scheduleRender(function () {
+            appendUserBatch(users, endIndex, currentRenderToken);
+        });
+    }
+}
+
+function scheduleRender(callback) {
+    if ("requestAnimationFrame" in window) {
+        window.requestAnimationFrame(callback);
+        return;
+    }
+
+    setTimeout(callback, 0);
+}
+
+function renderUserItems(users) {
+    let html = "";
 
     users.forEach(function (userAccount) {
         const dateText = userAccount.date ? userAccount.date.toLocaleString() : "No date";
@@ -671,21 +776,11 @@ function renderUserList(users) {
         </li>`;
     });
 
-    html += "</ul>";
-
     return html;
 }
 
 function renderEmptyState(message) {
     return `<div class="empty-state">${escapeHTML(message)}</div>`;
-}
-
-function attachResultCheckboxHandlers() {
-    DOM.results.querySelectorAll("input[data-username]").forEach(function (checkbox) {
-        checkbox.addEventListener("change", function () {
-            toggleCheck(checkbox.dataset.username);
-        });
-    });
 }
 
 function escapeHTML(value) {
@@ -758,7 +853,7 @@ function switchTab(category, element) {
 function toggleCheck(username) {
     const normalizedUsername = normalizeUsername(username);
     const userAccount = getCurrentData().find(function (account) {
-        return normalizeUsername(account.user) === normalizedUsername;
+        return getNormalizedUser(account) === normalizedUsername;
     });
 
     if (userAccount) {
@@ -890,7 +985,7 @@ function exportHTML() {
         return;
     }
 
-    let html = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>Instagram Export</title></head><body><ul>";
+    let html = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>InstaMirror Export</title></head><body><ul>";
 
     getFilteredData().forEach(function (userAccount) {
         html += `<li><a href="${escapeAttribute(userAccount.link)}" target="_blank" rel="noopener noreferrer">${escapeHTML(userAccount.user)}</a></li>`;

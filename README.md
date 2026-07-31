@@ -1,4 +1,4 @@
-# 📊 Instagram Relationship Analyzer
+# 📊 InstaMirror
 
 > A privacy-friendly web application that analyzes your Instagram followers and following list locally in your browser to help you better manage your connections.
 
@@ -34,7 +34,7 @@ Over time, my Instagram account had accumulated **thousands of followers and fol
 
 Since Instagram doesn't offer these filtering and comparison tools, I decided to build one myself.
 
-The result is **Instagram Relationship Analyzer**, a lightweight web application that processes your exported Instagram data entirely within your browser—no servers, no login, and no data uploads.
+The result is **InstaMirror**, a lightweight web application that processes your exported Instagram data entirely within your browser—no servers, no login, and no data uploads.
 
 ---
 

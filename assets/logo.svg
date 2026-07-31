@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 76" role="img" aria-label="InstaMirror">
+    <defs>
+        <linearGradient id="instamirror-gradient" x1="8" y1="8" x2="68" y2="68" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#405de6"/>
+            <stop offset="0.28" stop-color="#833ab4"/>
+            <stop offset="0.52" stop-color="#c13584"/>
+            <stop offset="0.74" stop-color="#fd1d1d"/>
+            <stop offset="1" stop-color="#f77737"/>
+        </linearGradient>
+        <filter id="instamirror-shadow" x="-16" y="-10" width="108" height="108" color-interpolation-filters="sRGB">
+            <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#d62976" flood-opacity="0.28"/>
+        </filter>
+    </defs>
+    <rect x="0" y="0" width="76" height="76" rx="24" fill="url(#instamirror-gradient)" filter="url(#instamirror-shadow)"/>
+    <rect x="21.5" y="21.5" width="33" height="33" rx="11" fill="none" stroke="#ffffff" stroke-width="5"/>
+    <circle cx="38" cy="38" r="8" fill="none" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="52" cy="24" r="4.5" fill="#ffffff"/>
+</svg>
