@@ -1,198 +1,287 @@
-# 📊 InstaMirror
+# 🪞 InstaMirror
 
-> A privacy-friendly web application that analyzes your Instagram followers and following list locally in your browser to help you better manage your connections.
+> A privacy-first Progressive Web App (PWA) that helps you explore and manage your Instagram relationships using your Instagram Data Export — completely offline.
 
----
-
-## 📑 Table of Contents
-
-- [🌟 Inspiration](#-inspiration)
-- [✨ Features](#-features)
-- [🔒 Privacy First](#-privacy-first)
-- [🛠️ Tech Stack](#️-tech-stack)
-- [🚀 Auto Open Profiles](#-auto-open-profiles)
-- [🚀 Getting Started](#-getting-started)
-- [📸 Screenshots](#-screenshots)
-- [💡 Why I Built This](#-why-i-built-this)
-- [📈 Future Improvements](#-future-improvements)
-- [👨‍💻 Author](#-author)
-- [⭐ Support](#-support)
+![Platform](https://img.shields.io/badge/Platform-Web-blue)
+![PWA](https://img.shields.io/badge/PWA-Installable-success)
+![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local-brightgreen)
+![License](https://img.shields.io/badge/License-MIT-orange)
 
 ---
 
-## 🌟 Inspiration
+## ✨ Overview
 
-The idea for this project came from a problem I personally faced.
+**InstaMirror** is a modern, privacy-focused web application that lets you analyze your Instagram relationship data directly from your exported Instagram files.
 
-Over time, my Instagram account had accumulated **thousands of followers and following**, making it difficult to manage my connections. I wanted to remove unnecessary accounts and organize my following list, but I realized Instagram doesn't provide features to easily answer questions like:
+Unlike online tools, InstaMirror **never uploads your data**. Everything happens locally inside your browser, making it fast, secure, and completely private.
 
-* Who doesn't follow me back?
-* Whom am I not following back?
-* Who are my mutual followers?
-* Which accounts did I follow recently?
-* How can I quickly visit or filter these profiles?
-
-Since Instagram doesn't offer these filtering and comparison tools, I decided to build one myself.
-
-The result is **InstaMirror**, a lightweight web application that processes your exported Instagram data entirely within your browser—no servers, no login, and no data uploads.
+Simply export your Instagram data, upload the required HTML files, and instantly discover useful relationship insights.
 
 ---
 
-## ✨ Features
+## 🚀 Features
 
-### 📊 Relationship Analysis
+### 👥 Relationship Analysis
 
-* 📂 Upload Instagram's exported `followers.html` and `following.html` files
-* 🔄 Compare followers and following lists instantly
-* ❌ Find people who don't follow you back
-* 🔁 Find people you aren't following back
-* 🤝 View mutual followers
-* 👥 Browse all followers
-* ➡️ Browse all following
+- View all Followers
+- View all Following
+- Find Mutual Followers
+- Find Accounts That Don't Follow You Back
+- Find Accounts You Don't Follow Back
+- View Pending Follow Requests
+- View Deleted Follow Requests
+- View Recently Unfollowed Profiles
 
-### 🔍 Search & Filtering
+---
 
-* 🔍 Search usernames instantly
-* 📅 Sort accounts by newest or oldest follow date
-* 🗓️ Filter results using a custom date range
-* ✅ Mark accounts using checkboxes
-* 🎯 Filter checked and unchecked accounts
+### 🔍 Powerful Search & Filtering
+
+- Instant username search
+- Sort by:
+  - Newest First
+  - Oldest First
+  - A → Z
+  - Z → A
+- Filter using custom date range
+- Checkbox selection
+- Checked / Unchecked filters
+
+---
 
 ### ⚡ Productivity
 
-* 🚀 Automatically open filtered Instagram profiles with pause/resume functionality
-* 📊 Live progress tracking while opening profiles
-* 📋 Copy filtered usernames with one click
-* 📄 Export filtered results as an HTML file
-* 🔗 Open Instagram profiles directly from the application
+- Open Instagram profiles directly
+- Auto Open profiles with Pause / Resume
+- Live progress tracking
+- Copy usernames
+- Export filtered results
+- Quick navigation between relationship categories
+
+---
+
+### 💾 Session Management
+
+- Save Instagram analysis locally
+- Restore previous sessions instantly
+- Multiple saved sessions
+- Delete or replace saved sessions
+- Works completely offline
+
+---
+
+### 🌐 Progressive Web App
+
+- Install on Desktop
+- Install on Android
+- Install on iPhone
+- Offline support
+- Fast loading
+- Automatic updates
+
+---
 
 ### 🎨 User Experience
 
-* 🌙 Dark Mode support
-* 📱 Responsive interface
+- Modern glassmorphism interface
+- Responsive design
+- Mobile friendly
+- Dark Mode
+- Light Mode
+- Smooth animations
+
+---
+
+## 📂 Supported Instagram Files
+
+Required
+
+- followers.html
+- following.html
+
+Optional
+
+- pending_follow_requests.html
+- recent_follow_requests.html
+- recently_unfollowed_profiles.html
+
+The application automatically enables additional features when optional files are uploaded.
 
 ---
 
 ## 🔒 Privacy First
 
-Your privacy is a priority.
+Your privacy is the foundation of InstaMirror.
 
-This application works **completely offline** inside your browser.
+- ✅ No Instagram Login Required
+- ✅ Everything Runs Locally in Your Browser
+- ✅ We Never Collect or Store Your Data
+- ✅ Your Instagram Data Never Leaves Your Device
 
-* ✅ No Instagram login required
-* ✅ No APIs used
-* ✅ No information is uploaded anywhere
-* ✅ Your exported files never leave your computer
+No servers.
 
-Everything is processed locally using JavaScript.
+No APIs.
 
----
+No tracking.
 
-## 🛠️ Tech Stack
-
-* HTML5
-* CSS3
-* Vanilla JavaScript
-* FileReader API
-* DOM Manipulation
+No analytics.
 
 ---
 
-## 🚀 Auto Open Profiles
+## 📱 Install as an App
 
-The application includes an **Auto Open Profiles** feature that automatically opens filtered Instagram profile links one by one with a configurable delay. This is useful when reviewing or cleaning up a large number of accounts.
+InstaMirror is a Progressive Web App.
 
-### ⚠️ Browser Permission Required
+### Desktop
 
-Modern browsers block automatic pop-ups by default.
+Open the website in Chrome or Edge and click **Install** in the address bar.
 
-The first time you use this feature, your browser may display a **"Pop-ups blocked"** notification.
+### Android
 
-Simply:
+Chrome → Install App
 
-1. Click the **Pop-ups blocked** icon in your browser's address bar.
-2. Select **Always allow pop-ups and redirects** for this application.
-3. Click **Done** and start the Auto Open feature again.
+### iPhone
 
-Once permission is granted, the application will automatically open Instagram profiles one at a time while displaying the current progress.
-
-> **Note:** This permission only needs to be granted once for the application in your browser.
+Safari → Share → Add to Home Screen
 
 ---
 
 ## 🚀 Getting Started
 
-### 1. Request your Instagram Data
+### 1. Request Your Instagram Data
 
-From Instagram:
+Instagram
 
-**Settings → Accounts Center → Your Information and Permissions → Download Your Information**
+Settings
 
-Download your account data in **HTML format**.
+↓
+
+Accounts Center
+
+↓
+
+Your Information and Permissions
+
+↓
+
+Download Your Information
+
+Choose
+
+- HTML Format
 
 ---
 
-### 2. Locate the Required Files
+### 2. Extract the Download
 
-After extracting the downloaded archive, locate:
+Locate:
 
 ```text
 followers_and_following/
-├── followers_1.html
-└── following.html
+
+followers.html
+following.html
+
+pending_follow_requests.html
+recent_follow_requests.html
+recently_unfollowed_profiles.html
 ```
 
----
-
-### 3. Open the Application
-
-Simply open `index.html` in your browser.
-
-No installation or server setup is required.
+(The last three are optional.)
 
 ---
 
-### 4. Upload the Files
+### 3. Open InstaMirror
 
-* Upload your **followers** HTML file.
-* Upload your **following** HTML file.
-* Click **Compare**.
+Either
 
-The application will automatically analyze your data and display the results.
+- Open locally
+
+or
+
+- Visit the deployed website
+
+---
+
+### 4. Upload Files
+
+Upload
+
+Followers
+
+Following
+
+Optionally upload
+
+Pending Requests
+
+Recent Requests
+
+Recently Unfollowed
+
+Click
+
+Compare
+
+That's it.
+
+---
+
+## 🛠 Tech Stack
+
+- HTML5
+- CSS3
+- Vanilla JavaScript
+- FileReader API
+- IndexedDB
+- Service Workers
+- Web App Manifest
+- Progressive Web App
+- Local Storage
 
 ---
 
 ## 📸 Screenshots
 
-<p align="center">
-  <img src="assets/instaTool (1).png" width="48%" alt="Dashboard"/>
-  <img src="assets/instaTool (2).png" width="48%" alt="Relationship Analysis"/>
-</p>
-
-<p align="center">
-  <img src="assets/instaTool (3).png" width="48%" alt="Filtering & Search"/>
-  <img src="assets/instaTool (4).png" width="48%" alt="Auto Open Profiles"/>
-</p>
+> Add updated screenshots here after deployment.
 
 ---
 
-## 💡 Why I Built This
+## 🌟 Why InstaMirror?
 
-This project started as a small personal utility to solve a problem I encountered while managing my own Instagram account.
+Unlike many Instagram analysis tools,
 
-Rather than manually checking thousands of accounts, I wanted a faster and more organized way to understand my follower relationships. Building this tool also gave me an opportunity to practice JavaScript, file handling, DOM manipulation, and data processing while creating something genuinely useful.
+InstaMirror
+
+- Never asks for your password.
+- Never uploads your files.
+- Never stores your data online.
+- Works offline.
+- Can be installed like a native app.
+- Is completely free and open source.
 
 ---
 
-## 📈 Future Improvements
+## 🔮 Roadmap
 
-* 📊 Analytics Dashboard
-* 📷 Profile Picture Preview
-* ⭐ Favorite Accounts
-* 📁 CSV Export
-* 📱 Improved Mobile Experience
-* 📈 Visual Relationship Statistics
-* 🔔 Duplicate Account Detection
+Future ideas
+
+- ZIP file upload
+- Profile picture preview
+- Notes for accounts
+- Favorites
+- CSV export
+- Multiple export comparison
+- Chrome Extension
+- Desktop App
+- Advanced relationship insights
+
+---
+
+## 🤝 Contributing
+
+Contributions, ideas, bug reports, and feature requests are welcome.
+
+Feel free to open an Issue or submit a Pull Request.
 
 ---
 
@@ -200,20 +289,24 @@ Rather than manually checking thousands of accounts, I wanted a faster and more 
 
 **Bhagya Shah**
 
+GitHub: https://github.com/bhagyashah-dev
+
 ---
 
 ## ⭐ Support
 
-If you found this project useful, consider giving it a ⭐ on GitHub.
+If you found InstaMirror useful,
 
-Feedback, suggestions, and contributions are always welcome!
+please consider giving the repository a ⭐ on GitHub.
+
+It really helps the project grow.
 
 ---
 
-## ⚠️ Compatibility Notice
+## ⚠️ Compatibility
 
-This project was developed and tested using Instagram's data export format available on **27 January 2026**.
+InstaMirror works by parsing Instagram's exported HTML files.
 
-The application works by parsing the HTML structure of Instagram's exported `followers.html` and `following.html` files. If Instagram changes the structure, file names, or format of these exported files in the future, some features of this application may stop working or require updates.
+If Instagram changes the structure or naming of exported files in future releases, parsing logic may need to be updated.
 
-If you encounter parsing issues with newer Instagram exports, feel free to open an issue or submit a pull request to help keep the project compatible with future changes.
+If you encounter compatibility issues, please open an Issue.
