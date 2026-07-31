@@ -186,6 +186,14 @@ h1 {
     line-height: 1.2;
 }
 
+.results-description {
+    margin: 8px 0 0;
+    color: var(--color-muted);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
 .section-title-row {
     display: flex;
     align-items: flex-end;

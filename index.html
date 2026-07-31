@@ -211,6 +211,8 @@
                         <select id="sortSelect" onchange="displayResults()">
                             <option value="newest">Newest First</option>
                             <option value="oldest">Oldest First</option>
+                            <option value="az">A &rarr; Z</option>
+                            <option value="za">Z &rarr; A</option>
                         </select>
                     </label>
                 </div>
@@ -260,6 +262,7 @@
                     <div>
                         <p class="section-kicker">Results</p>
                         <h2 class="section-heading">Accounts</h2>
+                        <p id="resultsDescription" class="results-description">Accounts that you follow but who do not follow you back.</p>
                     </div>
                 </div>
                 <div id="results" class="card results-card"></div>

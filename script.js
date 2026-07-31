@@ -24,6 +24,17 @@ const CATEGORY = {
     RECENTLY_UNFOLLOWED: "recentlyUnfollowed"
 };
 
+const CATEGORY_DESCRIPTIONS = {
+    [CATEGORY.ALL_FOLLOWERS]: "Accounts that follow you on Instagram.",
+    [CATEGORY.ALL_FOLLOWING]: "Accounts that you currently follow.",
+    [CATEGORY.MUTUALS]: "Accounts that you follow and who also follow you back.",
+    [CATEGORY.NOT_FOLLOWING_BACK]: "Accounts that you follow but who do not follow you back.",
+    [CATEGORY.NOT_FOLLOWED_BY_ME]: "Accounts that follow you but you do not follow back.",
+    [CATEGORY.PENDING_REQUESTS]: "Follow requests that are still pending approval.",
+    [CATEGORY.DELETED_REQUESTS]: "Follow requests that were sent recently but are no longer present in your following list.",
+    [CATEGORY.RECENTLY_UNFOLLOWED]: "Accounts that you have recently unfollowed."
+};
+
 /*=========================================
     GLOBAL VARIABLES
 =========================================*/
@@ -63,6 +74,7 @@ const DOM = {
     toDate: document.getElementById("toDate"),
     autoButton: document.getElementById("autoBtn"),
     liveCount: document.getElementById("liveCount"),
+    resultsDescription: document.getElementById("resultsDescription"),
     results: document.getElementById("results"),
     countNotBack: document.getElementById("countNotBack"),
     countMutuals: document.getElementById("countMutuals"),
@@ -548,6 +560,11 @@ function filterByDateRange(data) {
 function sortDataBySelectedOrder(data) {
     const sortType = DOM.sortSelect.value;
 
+    if (sortType === "az" || sortType === "za") {
+        sortDataByUsername(data, sortType);
+        return;
+    }
+
     data.sort(function (firstAccount, secondAccount) {
         const firstTime = firstAccount.date ? firstAccount.date.getTime() : 0;
         const secondTime = secondAccount.date ? secondAccount.date.getTime() : 0;
@@ -557,6 +574,16 @@ function sortDataBySelectedOrder(data) {
         }
 
         return secondTime - firstTime;
+    });
+}
+
+function sortDataByUsername(data, sortType) {
+    data.sort(function (firstAccount, secondAccount) {
+        const firstUsername = normalizeUsername(firstAccount.user);
+        const secondUsername = normalizeUsername(secondAccount.user);
+        const comparison = firstUsername.localeCompare(secondUsername);
+
+        return sortType === "za" ? -comparison : comparison;
     });
 }
 
@@ -602,6 +629,8 @@ function updateCounts() {
 function displayResults() {
     const missingFile = getMissingFileForCategory(activeCategory);
 
+    updateResultsDescription();
+
     if (missingFile) {
         DOM.liveCount.innerText = "Upload required";
         DOM.results.innerHTML = renderEmptyState(`Please upload ${missingFile}`);
@@ -614,6 +643,10 @@ function displayResults() {
     DOM.liveCount.innerText = `Showing ${filteredData.length} of ${fullData.length} accounts`;
     DOM.results.innerHTML = renderUserList(filteredData);
     attachResultCheckboxHandlers();
+}
+
+function updateResultsDescription() {
+    DOM.resultsDescription.innerText = CATEGORY_DESCRIPTIONS[activeCategory] || "";
 }
 
 function renderUserList(users) {
