@@ -1,2 +1,5 @@
-insta data/followers.html
 insta data/following.html
+insta data/followers_1.html
+insta data/pending_follow_requests.html
+insta data/recent_follow_requests.html
+insta data/recently_unfollowed_profiles.html
