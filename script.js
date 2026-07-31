@@ -7,11 +7,13 @@ const CONFIG = {
     INSTAGRAM_PROFILE_BASE_URL: "https://www.instagram.com/",
     OPTIONAL_UPLOADS_STORAGE_KEY: "instagramAnalyzerOptionalUploadsExpanded",
     OPTIONAL_STATS_STORAGE_KEY: "instagramAnalyzerOptionalStatsExpanded",
+    SAVED_SESSIONS_STORAGE_KEY: "instaMirrorSavedSessionsExpanded",
     SESSION_DB_NAME: "instamirror-session-db",
     SESSION_DB_VERSION: 1,
     SESSION_STORE_NAME: "sessions",
-    SESSION_RECORD_KEY: "latest",
     SESSION_SCHEMA_VERSION: 1,
+    SESSION_LIMIT: 5,
+    APP_VERSION: "1.0.0",
     RENDER_BATCH_SIZE: 300,
     END_OF_DAY_HOURS: 23,
     END_OF_DAY_MINUTES: 59,
@@ -63,6 +65,8 @@ let renderBatchToken = 0;
 let displayFrame = null;
 let pendingServiceWorker = null;
 let isRefreshingForUpdate = false;
+let currentSessionKey = "";
+let currentExportVersion = "";
 let optionalDataAvailability = {
     pendingRequests: false,
     recentRequests: false,
@@ -82,6 +86,8 @@ const DOM = {
     optionalUploads: document.getElementById("optionalUploads"),
     optionalStatsToggle: document.getElementById("optionalStatsToggle"),
     optionalStats: document.getElementById("optionalStats"),
+    savedSessionsToggle: document.getElementById("savedSessionsToggle"),
+    savedSessionsPanel: document.getElementById("savedSessionsPanel"),
     controlsSection: document.getElementById("controlsSection"),
     searchBox: document.getElementById("searchBox"),
     sortSelect: document.getElementById("sortSelect"),
@@ -91,14 +97,17 @@ const DOM = {
     liveCount: document.getElementById("liveCount"),
     resultsDescription: document.getElementById("resultsDescription"),
     results: document.getElementById("results"),
+    sessionSummary: document.getElementById("sessionSummary"),
     sessionLastSaved: document.getElementById("sessionLastSaved"),
+    savedSessionsGrid: document.getElementById("savedSessionsGrid"),
     saveSessionBtn: document.getElementById("saveSessionBtn"),
-    loadSessionBtn: document.getElementById("loadSessionBtn"),
-    deleteSessionBtn: document.getElementById("deleteSessionBtn"),
     sessionPrompt: document.getElementById("sessionPrompt"),
+    sessionPromptKicker: document.getElementById("sessionPromptKicker"),
+    sessionPromptTitle: document.getElementById("sessionPromptTitle"),
     sessionPromptMeta: document.getElementById("sessionPromptMeta"),
-    continueSessionBtn: document.getElementById("continueSessionBtn"),
-    startNewSessionBtn: document.getElementById("startNewSessionBtn"),
+    sessionPromptList: document.getElementById("sessionPromptList"),
+    sessionPromptActions: document.getElementById("sessionPromptActions"),
+    closeSessionPromptBtn: document.getElementById("closeSessionPromptBtn"),
     updateToast: document.getElementById("updateToast"),
     refreshUpdateBtn: document.getElementById("refreshUpdateBtn"),
     dismissUpdateBtn: document.getElementById("dismissUpdateBtn"),
@@ -158,6 +167,14 @@ function initializeCollapsiblePanels() {
         showLabel: "Show Optional Statistics",
         hideLabel: "Hide Optional Statistics"
     });
+
+    setCollapsibleState({
+        panel: DOM.savedSessionsPanel,
+        button: DOM.savedSessionsToggle,
+        expanded: getLocalBoolean(CONFIG.SAVED_SESSIONS_STORAGE_KEY),
+        showLabel: "Show Saved Sessions",
+        hideLabel: "Hide Saved Sessions"
+    });
 }
 
 function toggleOptionalUploads() {
@@ -184,6 +201,19 @@ function toggleOptionalStats() {
         hideLabel: "Hide Optional Statistics"
     });
     setSessionBoolean(CONFIG.OPTIONAL_STATS_STORAGE_KEY, expanded);
+}
+
+function toggleSavedSessions() {
+    const expanded = !isPanelExpanded(DOM.savedSessionsPanel);
+
+    setCollapsibleState({
+        panel: DOM.savedSessionsPanel,
+        button: DOM.savedSessionsToggle,
+        expanded: expanded,
+        showLabel: "Show Saved Sessions",
+        hideLabel: "Hide Saved Sessions"
+    });
+    setLocalBoolean(CONFIG.SAVED_SESSIONS_STORAGE_KEY, expanded);
 }
 
 function setCollapsibleState(options) {
@@ -221,30 +251,40 @@ function setSessionBoolean(key, value) {
     }
 }
 
+function getLocalBoolean(key) {
+    try {
+        return localStorage.getItem(key) === "true";
+    } catch (error) {
+        return false;
+    }
+}
+
+function setLocalBoolean(key, value) {
+    try {
+        localStorage.setItem(key, String(value));
+    } catch (error) {
+        return;
+    }
+}
+
 /*=========================================
     SAVED SESSIONS
 =========================================*/
 function bindSessionControls() {
     if (DOM.saveSessionBtn) {
-        DOM.saveSessionBtn.addEventListener("click", function () {
-            saveCurrentSession({ silent: false });
-        });
+        DOM.saveSessionBtn.addEventListener("click", saveNewSessionFromControl);
     }
 
-    if (DOM.loadSessionBtn) {
-        DOM.loadSessionBtn.addEventListener("click", loadSavedSessionFromControl);
+    if (DOM.savedSessionsToggle) {
+        DOM.savedSessionsToggle.addEventListener("click", toggleSavedSessions);
     }
 
-    if (DOM.deleteSessionBtn) {
-        DOM.deleteSessionBtn.addEventListener("click", deleteSavedSessionFromControl);
+    if (DOM.savedSessionsGrid) {
+        DOM.savedSessionsGrid.addEventListener("click", handleSessionManagerClick);
     }
 
-    if (DOM.continueSessionBtn) {
-        DOM.continueSessionBtn.addEventListener("click", restoreLatestSavedSession);
-    }
-
-    if (DOM.startNewSessionBtn) {
-        DOM.startNewSessionBtn.addEventListener("click", startNewSession);
+    if (DOM.closeSessionPromptBtn) {
+        DOM.closeSessionPromptBtn.addEventListener("click", hideSessionPrompt);
     }
 
     if (DOM.refreshUpdateBtn) {
@@ -257,104 +297,227 @@ function bindSessionControls() {
 }
 
 async function initializeSavedSessionPrompt() {
-    const savedSession = await getSavedSessionSafely();
+    const sessions = await getAllSavedSessionsSafely();
 
-    updateSessionStatus(savedSession);
+    renderSavedSessionsManager(sessions);
 
-    if (savedSession && DOM.sessionPrompt && !hasAnyAnalysisData()) {
-        DOM.sessionPromptMeta.innerText = `Last Saved: ${formatSavedAt(savedSession.savedAt)}`;
-        DOM.sessionPrompt.classList.remove("is-hidden");
+    if (sessions.length > 0 && DOM.sessionPrompt && !hasAnyAnalysisData()) {
+        showStartupSessionsDialog(sessions);
     }
 }
 
-async function loadSavedSessionFromControl() {
-    const savedSession = await getSavedSessionSafely();
-
-    if (!savedSession) {
-        alert("No saved session found.");
-        updateSessionStatus(null);
+async function saveNewSessionFromControl() {
+    if (!hasAnyAnalysisData()) {
+        alert("Upload and compare your Instagram export before saving a session.");
         return;
     }
 
-    restoreSession(savedSession);
-    hideSessionPrompt();
-    alert("Saved session loaded.");
-}
+    const sessions = await getAllSavedSessionsSafely();
+    const defaultName = createDefaultSessionName();
+    const enteredName = window.prompt("Name this saved session:", defaultName);
 
-async function restoreLatestSavedSession() {
-    const savedSession = await getSavedSessionSafely();
-
-    if (!savedSession) {
-        hideSessionPrompt();
-        alert("No saved session found.");
-        updateSessionStatus(null);
+    if (enteredName === null) {
         return;
     }
 
-    restoreSession(savedSession);
-    hideSessionPrompt();
-}
+    const sessionName = enteredName.trim() || defaultName;
+    let replacedOldest = false;
 
-async function startNewSession() {
+    if (sessions.length >= CONFIG.SESSION_LIMIT) {
+        const oldestSession = getOldestSession(sessions);
+        const shouldReplace = await confirmOldestSessionReplacement(oldestSession);
+
+        if (!shouldReplace) {
+            return;
+        }
+
+        await deleteSavedSession(oldestSession.key);
+        replacedOldest = true;
+    }
+
     try {
-        await deleteSavedSession();
-        resetAnalysisState();
-        hideSessionPrompt();
-        updateSessionStatus(null);
+        const session = buildSavedSession({ name: sessionName });
+
+        await putSavedSession(session);
+        currentSessionKey = session.key;
+        await refreshSavedSessionsManager();
+        alert(replacedOldest
+            ? "New session saved successfully. The oldest session was replaced."
+            : "New session saved successfully.");
     } catch (error) {
-        alert("Unable to clear the saved session in this browser.");
+        alert("Unable to save this session. Your browser may have blocked IndexedDB or run out of space.");
     }
 }
 
-async function deleteSavedSessionFromControl() {
-    const confirmed = window.confirm("Delete your saved InstaMirror session from this device?");
+async function handleSessionManagerClick(event) {
+    const button = event.target.closest("[data-session-action]");
+
+    if (!button) {
+        return;
+    }
+
+    const action = button.dataset.sessionAction;
+    const key = button.dataset.sessionKey;
+
+    if (!key) {
+        return;
+    }
+
+    if (action === "load") {
+        await loadSavedSession(key, { showAlert: true });
+    } else if (action === "rename") {
+        await renameSavedSession(key);
+    } else if (action === "replace") {
+        await replaceSavedSession(key);
+    } else if (action === "delete") {
+        await confirmAndDeleteSavedSession(key);
+    }
+}
+
+async function loadSavedSession(key, options = {}) {
+    const session = await getSavedSession(key);
+
+    if (!session) {
+        alert("Saved session not found.");
+        await refreshSavedSessionsManager();
+        return;
+    }
+
+    session.lastOpenedAt = new Date().toISOString();
+    await putSavedSession(session);
+    restoreSession(session);
+    hideSessionPrompt();
+    await refreshSavedSessionsManager();
+
+    if (options.showAlert) {
+        alert("Saved session loaded.");
+    }
+}
+
+async function renameSavedSession(key) {
+    const session = await getSavedSession(key);
+
+    if (!session) {
+        alert("Saved session not found.");
+        await refreshSavedSessionsManager();
+        return;
+    }
+
+    const enteredName = window.prompt("Rename this saved session:", session.name);
+
+    if (enteredName === null) {
+        return;
+    }
+
+    const nextName = enteredName.trim();
+
+    if (!nextName) {
+        alert("Session name cannot be empty.");
+        return;
+    }
+
+    session.name = nextName;
+    session.updatedAt = new Date().toISOString();
+    await putSavedSession(session);
+    await refreshSavedSessionsManager();
+}
+
+async function replaceSavedSession(key) {
+    if (!hasAnyAnalysisData()) {
+        alert("Upload and compare your Instagram export before replacing a saved session.");
+        return;
+    }
+
+    const existingSession = await getSavedSession(key);
+
+    if (!existingSession) {
+        alert("Saved session not found.");
+        await refreshSavedSessionsManager();
+        return;
+    }
+
+    const confirmed = await confirmSessionAction({
+        kicker: "Replace Session",
+        title: `Replace ${existingSession.name}?`,
+        meta: "This overwrites only the selected saved session.",
+        bodyHtml: "<p class=\"session-meta\">Your current InstaMirror analysis will replace this saved data.</p>",
+        primaryText: "Replace",
+        danger: true
+    });
 
     if (!confirmed) {
         return;
     }
 
-    try {
-        await deleteSavedSession();
-        updateSessionStatus(null);
-        alert("Saved session deleted.");
-    } catch (error) {
-        alert("Unable to delete the saved session in this browser.");
-    }
+    const replacement = buildSavedSession({
+        key: existingSession.key,
+        name: existingSession.name,
+        createdAt: existingSession.createdAt
+    });
+
+    await putSavedSession(replacement);
+    currentSessionKey = replacement.key;
+    await refreshSavedSessionsManager();
+    alert("Session replaced successfully.");
 }
 
-async function saveCurrentSession(options = {}) {
-    const silent = Boolean(options.silent);
+async function confirmAndDeleteSavedSession(key) {
+    const session = await getSavedSession(key);
 
-    if (!hasAnyAnalysisData()) {
-        if (!silent) {
-            alert("Upload and compare your Instagram export before saving a session.");
-        }
+    if (!session) {
+        alert("Saved session not found.");
+        await refreshSavedSessionsManager();
         return;
     }
 
-    try {
-        const session = buildSavedSession();
+    const confirmed = await confirmSessionAction({
+        kicker: "Delete Session",
+        title: "Delete Session?",
+        meta: "This action cannot be undone.",
+        bodyHtml: `<p class="session-meta">${escapeHTML(session.name)}</p>`,
+        primaryText: "Delete",
+        danger: true
+    });
 
-        await putSavedSession(session);
-        updateSessionStatus(session);
-
-        if (!silent) {
-            alert("Session saved on this device.");
-        }
-    } catch (error) {
-        if (!silent) {
-            alert("Unable to save this session. Your browser may have blocked local storage or run out of space.");
-        }
+    if (!confirmed) {
+        return;
     }
+
+    await deleteSavedSession(key);
+
+    if (currentSessionKey === key) {
+        currentSessionKey = "";
+        updateSessionStatus(null);
+    }
+
+    await refreshSavedSessionsManager();
 }
 
-function buildSavedSession() {
+async function startNewSession() {
+    resetAnalysisState();
+    hideSessionPrompt();
+}
+
+function buildSavedSession(options = {}) {
+    const now = new Date().toISOString();
+    const sessionKey = options.key || createSessionKey();
+
     return {
-        key: CONFIG.SESSION_RECORD_KEY,
+        key: sessionKey,
         schemaVersion: CONFIG.SESSION_SCHEMA_VERSION,
-        savedAt: new Date().toISOString(),
+        name: options.name || createDefaultSessionName(),
+        createdAt: options.createdAt || now,
+        savedAt: now,
+        updatedAt: now,
+        lastOpenedAt: options.lastOpenedAt || now,
+        followersCount: allFollowers.length,
+        followingCount: allFollowing.length,
+        instagramExportVersion: currentExportVersion || "Unknown",
+        appVersion: CONFIG.APP_VERSION,
+        counts: getSessionCounts(),
         activeCategory: activeCategory,
         optionalDataAvailability: { ...optionalDataAvailability },
+        uiState: getCurrentUIState(),
         lists: {
             allFollowers: serializeAccounts(allFollowers),
             allFollowing: serializeAccounts(allFollowing),
@@ -370,6 +533,7 @@ function buildSavedSession() {
 }
 
 function restoreSession(session) {
+    const normalizedSession = normalizeSessionRecord(session);
     const lists = session.lists || {};
 
     allFollowers = restoreAccounts(lists.allFollowers);
@@ -383,14 +547,78 @@ function restoreSession(session) {
     deletedFollowRequests = restoreDerivedAccounts(lists.deletedFollowRequests, recentFollowRequests);
 
     optionalDataAvailability = normalizeOptionalAvailability(session.optionalDataAvailability);
+    currentSessionKey = normalizedSession.key;
+    currentExportVersion = normalizedSession.instagramExportVersion === "Unknown" ? "" : normalizedSession.instagramExportVersion;
     activeCategory = isKnownCategory(session.activeCategory) ? session.activeCategory : CATEGORY.NOT_FOLLOWING_BACK;
 
-    resetFiltersToDefaults();
+    restoreUIState(session.uiState);
     DOM.controlsSection.classList.remove("is-hidden");
     updateActiveTab();
     updateCounts();
-    updateSessionStatus(session);
+    updateSessionStatus(normalizedSession);
     displayResults();
+}
+
+function getSessionCounts() {
+    return {
+        allFollowers: allFollowers.length,
+        allFollowing: allFollowing.length,
+        mutuals: mutuals.length,
+        notFollowingBack: notFollowingBack.length,
+        notFollowedByMe: notFollowedByMe.length,
+        pendingRequests: pendingFollowRequests.length,
+        deletedRequests: deletedFollowRequests.length,
+        recentlyUnfollowed: recentlyUnfollowed.length
+    };
+}
+
+function getCurrentUIState() {
+    const checkedFilter = document.querySelector('input[name="checkFilter"]:checked');
+
+    return {
+        activeCategory: activeCategory,
+        searchTerm: DOM.searchBox.value,
+        sortOrder: DOM.sortSelect.value,
+        checkFilter: checkedFilter ? checkedFilter.value : "all",
+        fromDate: DOM.fromDate.value,
+        toDate: DOM.toDate.value,
+        optionalUploadsExpanded: isPanelExpanded(DOM.optionalUploads),
+        optionalStatsExpanded: isPanelExpanded(DOM.optionalStats)
+    };
+}
+
+function restoreUIState(uiState = {}) {
+    DOM.searchBox.value = uiState.searchTerm || "";
+    DOM.sortSelect.value = uiState.sortOrder || "newest";
+    DOM.fromDate.value = uiState.fromDate || "";
+    DOM.toDate.value = uiState.toDate || "";
+
+    const filterValue = uiState.checkFilter || "all";
+    const filterInput = document.querySelector(`input[name="checkFilter"][value="${filterValue}"]`);
+
+    if (filterInput) {
+        filterInput.checked = true;
+    }
+
+    if (isKnownCategory(uiState.activeCategory)) {
+        activeCategory = uiState.activeCategory;
+    }
+
+    setCollapsibleState({
+        panel: DOM.optionalUploads,
+        button: DOM.optionalUploadToggle,
+        expanded: Boolean(uiState.optionalUploadsExpanded),
+        showLabel: "Show Optional Instagram Files",
+        hideLabel: "Hide Optional Instagram Files"
+    });
+
+    setCollapsibleState({
+        panel: DOM.optionalStats,
+        button: DOM.optionalStatsToggle,
+        expanded: Boolean(uiState.optionalStatsExpanded || isOptionalCategory(activeCategory)),
+        showLabel: "Show Optional Statistics",
+        hideLabel: "Hide Optional Statistics"
+    });
 }
 
 function serializeAccounts(accounts) {
@@ -494,6 +722,8 @@ function resetAnalysisState() {
     deletedFollowRequests = [];
     recentlyUnfollowed = [];
     activeCategory = CATEGORY.NOT_FOLLOWING_BACK;
+    currentSessionKey = "";
+    currentExportVersion = "";
     optionalDataAvailability = normalizeOptionalAvailability();
 
     resetFiltersToDefaults();
@@ -504,6 +734,7 @@ function resetAnalysisState() {
     DOM.liveCount.innerText = "";
     DOM.results.innerHTML = "";
     updateResultsDescription();
+    refreshSavedSessionsManager();
 }
 
 function resetFileInputs() {
@@ -570,8 +801,8 @@ function updateSessionStatus(session) {
     }
 
     DOM.sessionLastSaved.innerText = session && session.savedAt
-        ? `Last Saved: ${formatSavedAt(session.savedAt)}`
-        : "Last Saved: No saved session";
+        ? `Current: ${session.name} | Last Saved: ${formatSavedAt(session.savedAt)}`
+        : "No saved sessions loaded";
 }
 
 function formatSavedAt(value) {
@@ -592,13 +823,229 @@ function formatSavedAt(value) {
     return `${date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}, ${time}`;
 }
 
-async function getSavedSessionSafely() {
+async function getAllSavedSessionsSafely() {
     try {
-        return await getSavedSession();
+        return await getAllSavedSessions();
     } catch (error) {
         updateSessionStatus(null);
-        return null;
+        return [];
     }
+}
+
+async function refreshSavedSessionsManager() {
+    const sessions = await getAllSavedSessionsSafely();
+
+    renderSavedSessionsManager(sessions);
+}
+
+function renderSavedSessionsManager(sessions = []) {
+    if (!DOM.savedSessionsGrid) {
+        return;
+    }
+
+    const normalizedSessions = sortSessionsBySavedAt(sessions.map(normalizeSessionRecord)).slice(0, CONFIG.SESSION_LIMIT);
+    const emptySlotCount = Math.max(0, CONFIG.SESSION_LIMIT - normalizedSessions.length);
+    let html = normalizedSessions.map(renderSavedSessionCard).join("");
+
+    updateSavedSessionsSummary(normalizedSessions.length);
+
+    for (let index = 0; index < emptySlotCount; index++) {
+        html += renderEmptySessionSlot(index + normalizedSessions.length + 1);
+    }
+
+    DOM.savedSessionsGrid.innerHTML = html;
+
+    if (normalizedSessions.length > 0 && !currentSessionKey) {
+        DOM.sessionLastSaved.innerText = `${normalizedSessions.length} saved session${normalizedSessions.length === 1 ? "" : "s"} available`;
+    } else if (normalizedSessions.length === 0) {
+        DOM.sessionLastSaved.innerText = "No saved sessions yet";
+    }
+}
+
+function updateSavedSessionsSummary(savedCount) {
+    if (DOM.sessionSummary) {
+        DOM.sessionSummary.innerText = `${savedCount} of ${CONFIG.SESSION_LIMIT} sessions saved`;
+    }
+}
+
+function renderSavedSessionCard(session) {
+    return `
+        <article class="saved-session-card ${session.key === currentSessionKey ? "is-active" : ""}">
+            <div>
+                <h4><span aria-hidden="true">&#128193;</span>${escapeHTML(session.name)}</h4>
+                <dl class="session-stats">
+                    <div><dt>Followers</dt><dd>${session.followersCount}</dd></div>
+                    <div><dt>Following</dt><dd>${session.followingCount}</dd></div>
+                </dl>
+                <p class="session-date"><strong>Created:</strong><span>${formatDateStack(session.createdAt)}</span></p>
+                <p class="session-date"><strong>Saved:</strong><span>${formatDateStack(session.savedAt)}</span></p>
+                <p class="session-date"><strong>Last Opened:</strong><span>${formatDateStack(session.lastOpenedAt)}</span></p>
+            </div>
+            <div class="session-card-actions">
+                <button type="button" class="button button-primary" data-session-action="load" data-session-key="${escapeAttribute(session.key)}">Load</button>
+                <button type="button" class="button button-light" data-session-action="rename" data-session-key="${escapeAttribute(session.key)}">Rename</button>
+                <button type="button" class="button button-secondary" data-session-action="replace" data-session-key="${escapeAttribute(session.key)}">Replace</button>
+                <button type="button" class="button button-danger" data-session-action="delete" data-session-key="${escapeAttribute(session.key)}">Delete</button>
+            </div>
+        </article>`;
+}
+
+function renderEmptySessionSlot(slotNumber) {
+    return `
+        <article class="saved-session-card empty-session-slot">
+            <div>
+                <h4>Empty Slot</h4>
+                <p class="session-meta">Slot ${slotNumber} of ${CONFIG.SESSION_LIMIT}</p>
+            </div>
+        </article>`;
+}
+
+function showStartupSessionsDialog(sessions) {
+    const normalizedSessions = sortSessionsBySavedAt(sessions.map(normalizeSessionRecord));
+
+    DOM.sessionPromptKicker.innerText = "Saved Sessions Found";
+    DOM.sessionPromptTitle.innerText = "Choose a session to continue.";
+    DOM.sessionPromptMeta.innerText = "All saved sessions stay locally on this device.";
+    DOM.sessionPromptList.innerHTML = normalizedSessions.map(function (session) {
+        return `
+            <button type="button" class="session-select-button" data-session-key="${escapeAttribute(session.key)}">
+                <strong>${escapeHTML(session.name)}</strong>
+                <span>${session.followersCount} followers | ${session.followingCount} following | Saved ${formatSavedAt(session.savedAt)}</span>
+            </button>`;
+    }).join("");
+    DOM.sessionPromptActions.innerHTML = '<button type="button" id="startNewSessionBtn" class="button button-light">Start New Analysis</button>';
+
+    DOM.sessionPromptList.querySelectorAll("[data-session-key]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            loadSavedSession(button.dataset.sessionKey);
+        });
+    });
+
+    const startNewButton = document.getElementById("startNewSessionBtn");
+
+    if (startNewButton) {
+        startNewButton.addEventListener("click", startNewSession);
+    }
+
+    DOM.sessionPrompt.classList.remove("is-hidden");
+}
+
+function confirmOldestSessionReplacement(oldestSession) {
+    const savedDate = formatDateStack(oldestSession.savedAt).replace("<br>", " ");
+
+    return confirmSessionAction({
+        kicker: "Maximum Saved Sessions Reached",
+        title: "You can keep up to 5 saved sessions.",
+        meta: "Saving a new session will remove the oldest one.",
+        bodyHtml: `
+            <div class="oldest-session-box">
+                <strong>Oldest Session</strong>
+                <span>${escapeHTML(oldestSession.name)}</span>
+                <small>Saved: ${escapeHTML(savedDate)}</small>
+            </div>`,
+        primaryText: "Replace Oldest Session",
+        danger: true
+    });
+}
+
+function confirmSessionAction(options) {
+    return new Promise(function (resolve) {
+        DOM.sessionPromptKicker.innerText = options.kicker;
+        DOM.sessionPromptTitle.innerText = options.title;
+        DOM.sessionPromptMeta.innerText = options.meta || "";
+        DOM.sessionPromptList.innerHTML = options.bodyHtml || "";
+        DOM.sessionPromptActions.innerHTML = `
+            <button type="button" class="button button-light" data-modal-result="cancel">Cancel</button>
+            <button type="button" class="button ${options.danger ? "button-danger" : "button-primary"}" data-modal-result="confirm">${escapeHTML(options.primaryText || "Continue")}</button>`;
+
+        const cleanup = function (result) {
+            DOM.sessionPromptActions.querySelectorAll("[data-modal-result]").forEach(function (button) {
+                button.removeEventListener("click", handleAction);
+            });
+            DOM.closeSessionPromptBtn.removeEventListener("click", handleCancel);
+            hideSessionPrompt();
+            resolve(result);
+        };
+
+        const handleAction = function (event) {
+            cleanup(event.currentTarget.dataset.modalResult === "confirm");
+        };
+
+        const handleCancel = function () {
+            cleanup(false);
+        };
+
+        DOM.sessionPromptActions.querySelectorAll("[data-modal-result]").forEach(function (button) {
+            button.addEventListener("click", handleAction);
+        });
+        DOM.closeSessionPromptBtn.addEventListener("click", handleCancel);
+        DOM.sessionPrompt.classList.remove("is-hidden");
+    });
+}
+
+function normalizeSessionRecord(session) {
+    const savedAt = session.savedAt || new Date().toISOString();
+    const key = session.key || createSessionKey();
+    const counts = session.counts || {};
+
+    return {
+        ...session,
+        key: key,
+        name: session.name || "Instagram Export",
+        createdAt: session.createdAt || savedAt,
+        savedAt: savedAt,
+        updatedAt: session.updatedAt || savedAt,
+        lastOpenedAt: session.lastOpenedAt || savedAt,
+        followersCount: Number(session.followersCount ?? counts.allFollowers ?? getListCount(session, "allFollowers")),
+        followingCount: Number(session.followingCount ?? counts.allFollowing ?? getListCount(session, "allFollowing")),
+        instagramExportVersion: session.instagramExportVersion || "Unknown",
+        appVersion: session.appVersion || CONFIG.APP_VERSION
+    };
+}
+
+function getListCount(session, listName) {
+    return session.lists && Array.isArray(session.lists[listName]) ? session.lists[listName].length : 0;
+}
+
+function sortSessionsBySavedAt(sessions) {
+    return [...sessions].sort(function (firstSession, secondSession) {
+        return new Date(secondSession.savedAt).getTime() - new Date(firstSession.savedAt).getTime();
+    });
+}
+
+function getOldestSession(sessions) {
+    return [...sessions].sort(function (firstSession, secondSession) {
+        return new Date(firstSession.savedAt).getTime() - new Date(secondSession.savedAt).getTime();
+    })[0];
+}
+
+function createSessionKey() {
+    if (window.crypto && window.crypto.randomUUID) {
+        return window.crypto.randomUUID();
+    }
+
+    return `session-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function createDefaultSessionName() {
+    const date = new Date();
+
+    return `${date.toLocaleString([], { month: "long" })} Export`;
+}
+
+function formatDateStack(value) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Unknown";
+    }
+
+    const now = new Date();
+    const dateLabel = date.toDateString() === now.toDateString()
+        ? "Today"
+        : date.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" });
+
+    return `${dateLabel}<br>${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 
 function openSessionDatabase() {
@@ -628,15 +1075,37 @@ function openSessionDatabase() {
     });
 }
 
-function getSavedSession() {
+function getAllSavedSessions() {
     return new Promise(function (resolve, reject) {
         openSessionDatabase().then(function (database) {
             const transaction = database.transaction(CONFIG.SESSION_STORE_NAME, "readonly");
             const store = transaction.objectStore(CONFIG.SESSION_STORE_NAME);
-            const request = store.get(CONFIG.SESSION_RECORD_KEY);
+            const request = store.getAll();
 
             request.onsuccess = function () {
-                resolve(request.result || null);
+                resolve(sortSessionsBySavedAt((request.result || []).map(normalizeSessionRecord)));
+            };
+
+            request.onerror = function () {
+                reject(request.error);
+            };
+
+            transaction.oncomplete = function () {
+                database.close();
+            };
+        }).catch(reject);
+    });
+}
+
+function getSavedSession(key) {
+    return new Promise(function (resolve, reject) {
+        openSessionDatabase().then(function (database) {
+            const transaction = database.transaction(CONFIG.SESSION_STORE_NAME, "readonly");
+            const store = transaction.objectStore(CONFIG.SESSION_STORE_NAME);
+            const request = store.get(key);
+
+            request.onsuccess = function () {
+                resolve(request.result ? normalizeSessionRecord(request.result) : null);
             };
 
             request.onerror = function () {
@@ -671,13 +1140,13 @@ function putSavedSession(session) {
     });
 }
 
-function deleteSavedSession() {
+function deleteSavedSession(key) {
     return new Promise(function (resolve, reject) {
         openSessionDatabase().then(function (database) {
             const transaction = database.transaction(CONFIG.SESSION_STORE_NAME, "readwrite");
             const store = transaction.objectStore(CONFIG.SESSION_STORE_NAME);
 
-            store.delete(CONFIG.SESSION_RECORD_KEY);
+            store.delete(key);
 
             transaction.oncomplete = function () {
                 database.close();
@@ -1010,6 +1479,14 @@ async function compare() {
     pendingFollowRequests = extractRequestUsers(pendingRequestsHtml);
     recentFollowRequests = extractRequestUsers(recentRequestsHtml);
     recentlyUnfollowed = extractRequestUsers(recentlyUnfollowedHtml);
+    currentSessionKey = "";
+    currentExportVersion = detectInstagramExportVersion([
+        followersHtml,
+        followingHtml,
+        pendingRequestsHtml,
+        recentRequestsHtml,
+        recentlyUnfollowedHtml
+    ]);
     optionalDataAvailability = {
         pendingRequests: hasSelectedFile(DOM.pendingRequestsFile),
         recentRequests: hasSelectedFile(DOM.recentRequestsFile),
@@ -1021,7 +1498,7 @@ async function compare() {
     DOM.controlsSection.classList.remove("is-hidden");
     updateCounts();
     displayResults();
-    saveCurrentSession({ silent: true });
+    refreshSavedSessionsManager();
 }
 
 function calculateRelationshipLists() {
@@ -1213,6 +1690,30 @@ function getMissingFileForCategory(category) {
 
 function isOptionalSourceAvailable(source, input) {
     return Boolean(optionalDataAvailability[source] || hasSelectedFile(input));
+}
+
+function detectInstagramExportVersion(htmlDocuments) {
+    const versionPatterns = [
+        /Instagram\s+export\s+version[:\s]+([^<\n\r]+)/i,
+        /"instagram_export_version"\s*:\s*"([^"]+)"/i,
+        /"export_version"\s*:\s*"([^"]+)"/i
+    ];
+
+    for (const html of htmlDocuments) {
+        if (!html) {
+            continue;
+        }
+
+        for (const pattern of versionPatterns) {
+            const match = html.match(pattern);
+
+            if (match && match[1]) {
+                return match[1].trim();
+            }
+        }
+    }
+
+    return "";
 }
 
 /*=========================================

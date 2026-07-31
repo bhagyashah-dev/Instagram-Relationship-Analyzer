@@ -51,16 +51,34 @@
                     </ul>
                 </section>
 
-                <section class="session-card" aria-labelledby="sessionHeading">
-                    <div>
-                        <p class="section-kicker">Session</p>
-                        <h3 id="sessionHeading">Saved analysis</h3>
-                        <p id="sessionLastSaved" class="session-meta">Last Saved: No saved session</p>
+                <section class="session-card session-manager-card" aria-labelledby="sessionHeading">
+                    <div class="session-manager-header">
+                        <div>
+                            <p class="section-kicker">Saved Sessions</p>
+                            <h3 id="sessionHeading"><span aria-hidden="true">&#128193;</span> Saved Sessions</h3>
+                            <p class="session-meta">Manage and restore your previously saved Instagram sessions.</p>
+                            <p id="sessionSummary" class="session-summary">0 of 5 sessions saved</p>
+                        </div>
                     </div>
-                    <div class="session-actions">
-                        <button type="button" id="saveSessionBtn" class="button button-secondary">Save Session</button>
-                        <button type="button" id="loadSessionBtn" class="button button-light">Load Session</button>
-                        <button type="button" id="deleteSessionBtn" class="button button-danger">Delete Session</button>
+                    <div class="collapse-action session-collapse-action">
+                        <button type="button" id="savedSessionsToggle" class="button button-collapse" aria-expanded="false" aria-controls="savedSessionsPanel">
+                            <span class="toggle-chevron" aria-hidden="true">&#9660;</span>
+                            <span class="toggle-label">Show Saved Sessions</span>
+                        </button>
+                    </div>
+                    <div id="savedSessionsPanel" class="collapsible-panel saved-sessions-panel">
+                        <div class="session-manager-header session-manager-detail-header">
+                            <div>
+                                <p class="section-kicker">Current Session</p>
+                                <h3>Session details</h3>
+                                <p id="sessionLastSaved" class="session-meta">No saved sessions loaded</p>
+                            </div>
+                            <div class="session-actions">
+                                <button type="button" id="saveSessionBtn" class="button button-secondary">Save Session</button>
+                            </div>
+                        </div>
+                        <p class="session-privacy-note">All sessions are stored only on your device. Nothing is uploaded or shared.</p>
+                        <div id="savedSessionsGrid" class="saved-sessions-grid" aria-live="polite"></div>
                     </div>
                 </section>
 
@@ -309,12 +327,13 @@
 
     <div id="sessionPrompt" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="sessionPromptTitle">
         <section class="modal-card">
-            <p class="section-kicker">Previous Session Found</p>
-            <h2 id="sessionPromptTitle">Continue with your saved Instagram data?</h2>
-            <p id="sessionPromptMeta" class="session-meta">Your saved analysis is stored locally on this device.</p>
-            <div class="modal-actions">
-                <button type="button" id="continueSessionBtn" class="button button-primary">Continue</button>
-                <button type="button" id="startNewSessionBtn" class="button button-light">Start New Session</button>
+            <button type="button" id="closeSessionPromptBtn" class="modal-close" aria-label="Close saved sessions dialog">&times;</button>
+            <p id="sessionPromptKicker" class="section-kicker">Saved Sessions Found</p>
+            <h2 id="sessionPromptTitle">Choose a session to continue.</h2>
+            <p id="sessionPromptMeta" class="session-meta">All saved sessions stay locally on this device.</p>
+            <div id="sessionPromptList" class="session-prompt-list"></div>
+            <div id="sessionPromptActions" class="modal-actions">
+                <button type="button" id="startNewSessionBtn" class="button button-light">Start New Analysis</button>
             </div>
         </section>
     </div>

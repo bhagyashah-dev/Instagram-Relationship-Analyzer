@@ -265,6 +265,29 @@ h1 {
     box-shadow: 0 14px 28px rgba(61, 45, 88, 0.08);
 }
 
+.session-manager-card {
+    display: grid;
+    align-items: stretch;
+    gap: 0;
+}
+
+.session-manager-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.session-manager-header h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.session-manager-detail-header {
+    padding-top: 2px;
+}
+
 .session-card h3,
 .modal-card h2 {
     margin-bottom: 8px;
@@ -290,6 +313,140 @@ h1 {
     justify-content: flex-end;
 }
 
+.session-summary {
+    margin: 10px 0 0;
+    color: var(--color-primary);
+    font-weight: 900;
+}
+
+.session-privacy-note {
+    margin: 12px 0 14px;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    font-weight: 800;
+}
+
+.session-collapse-action {
+    margin-top: 18px;
+}
+
+.saved-sessions-panel.is-expanded {
+    max-height: 860px;
+}
+
+.saved-sessions-panel > * {
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.saved-sessions-panel.is-expanded > * {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: 0.08s;
+}
+
+.saved-sessions-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.saved-session-card {
+    display: grid;
+    min-height: 214px;
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 24px rgba(61, 45, 88, 0.08);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.saved-session-card:hover {
+    border-color: rgba(214, 41, 118, 0.28);
+    box-shadow: var(--shadow-hover);
+    transform: translateY(-2px);
+}
+
+.saved-session-card.is-active {
+    border-color: rgba(214, 41, 118, 0.5);
+    box-shadow: 0 16px 34px rgba(214, 41, 118, 0.16);
+}
+
+.saved-session-card h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.session-stats {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+
+.session-stats div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.session-stats dt,
+.session-date strong {
+    color: var(--color-muted);
+    font-size: 0.78rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.session-stats dd {
+    margin: 0;
+    color: var(--color-primary);
+    font-weight: 900;
+}
+
+.session-date {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 10px;
+    color: var(--color-muted);
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.session-card-actions {
+    display: grid;
+    gap: 8px;
+    align-self: end;
+}
+
+.session-card-actions .button {
+    min-height: 38px;
+    padding: 9px 12px;
+    font-size: 0.86rem;
+}
+
+.empty-session-slot {
+    min-height: 214px;
+    color: var(--color-muted);
+    background: transparent;
+    border-style: dashed;
+    box-shadow: none;
+    place-items: center;
+    text-align: center;
+}
+
+.empty-session-slot:hover {
+    box-shadow: none;
+    transform: none;
+}
+
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -302,12 +459,87 @@ h1 {
 }
 
 .modal-card {
+    position: relative;
     width: min(100%, 460px);
+    max-height: min(86vh, 780px);
+    overflow: auto;
     padding: 24px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-hover);
+}
+
+.modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    color: var(--color-muted);
+    background: transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1.3rem;
+    font-weight: 900;
+}
+
+.modal-close:hover {
+    color: var(--color-primary);
+    background: rgba(214, 41, 118, 0.08);
+}
+
+.session-prompt-list {
+    display: grid;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.session-select-button {
+    display: grid;
+    gap: 5px;
+    width: 100%;
+    padding: 14px;
+    color: var(--color-text);
+    text-align: left;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.session-select-button:hover {
+    border-color: rgba(214, 41, 118, 0.34);
+    box-shadow: var(--shadow-soft);
+    transform: translateY(-1px);
+}
+
+.session-select-button span {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.oldest-session-box {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+    padding: 14px;
+    background: rgba(214, 41, 118, 0.08);
+    border: 1px solid rgba(214, 41, 118, 0.18);
+    border-radius: var(--radius-sm);
+}
+
+.oldest-session-box span {
+    font-weight: 900;
+}
+
+.oldest-session-box small {
+    color: var(--color-muted);
+    font-weight: 800;
 }
 
 .modal-actions {
@@ -995,6 +1227,8 @@ li small {
 .dark li,
 .dark .privacy-card,
 .dark .session-card,
+.dark .saved-session-card,
+.dark .session-select-button,
 .dark .modal-card,
 .dark .empty-state,
 .dark input[type="text"],
@@ -1031,6 +1265,10 @@ li small {
     border-color: var(--color-border);
 }
 
+.dark .empty-session-slot {
+    background: transparent;
+}
+
 /* ========================================
    RESPONSIVE
 ======================================== */
@@ -1040,6 +1278,10 @@ li small {
     }
 
     .optional-upload-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .saved-sessions-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
@@ -1064,6 +1306,7 @@ li small {
     }
 
     .session-card,
+    .session-manager-header,
     .update-toast {
         align-items: stretch;
         flex-direction: column;
@@ -1085,7 +1328,8 @@ li small {
     .upload-grid,
     .controls-grid,
     .filter-box,
-    .date-fields {
+    .date-fields,
+    .saved-sessions-grid {
         grid-template-columns: 1fr;
     }
 
@@ -1096,6 +1340,10 @@ li small {
     .optional-stats-panel.is-expanded,
     .optional-upload-panel.is-expanded {
         max-height: 1200px;
+    }
+
+    .saved-sessions-panel.is-expanded {
+        max-height: 1900px;
     }
 
     .section-title-row {
@@ -1155,6 +1403,11 @@ li small {
 
     li {
         padding: 14px;
+    }
+
+    .saved-session-card,
+    .empty-session-slot {
+        min-height: 0;
     }
 }
 
